@@ -1,6 +1,8 @@
 import path from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { Resvg } from "@resvg/resvg-js";
+import v8 from "node:v8";
+import vm from "node:vm";
 
 /**
  * Rasterises card SVGs with resvg (Rust, no browser needed). resvg performs full
@@ -80,7 +82,32 @@ function inlineArtwork(svg: string): string {
   });
 }
 
+/**
+ * resvg keeps each render's fonts and pixels in native memory, freed only when the garbage
+ * collector finalises the render — and V8 can't see that memory, so on its own it collects too
+ * rarely and a busy server drifts up to its memory limit. Shortly after rendering, collect.
+ */
+let collect: (() => void) | null | undefined;
+let collectPending = false;
+function collectSoon() {
+  if (collect === undefined) {
+    try {
+      v8.setFlagsFromString("--expose-gc");
+      collect = vm.runInNewContext("gc") as () => void;
+    } catch {
+      collect = null;
+    }
+  }
+  if (!collect || collectPending) return;
+  collectPending = true;
+  setTimeout(() => {
+    collectPending = false;
+    collect?.();
+  }, 250).unref();
+}
+
 export function renderSvgToPng(svg: string, width?: number): Buffer {
+  collectSoon();
   const resvg = new Resvg(inlineArtwork(svg), {
     font: { fontFiles: fontFilesFor(svg), loadSystemFonts: false, defaultFontFamily: "Jost" },
     fitTo: width ? { mode: "width", value: width } : { mode: "original" },

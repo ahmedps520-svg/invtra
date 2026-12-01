@@ -67,12 +67,21 @@ function wrap(text: string, style: TextStyle, width: number, maxLines: number): 
   return kept;
 }
 
+/**
+ * Recently made share images (~500 KB each), least recently used dropped first. Bounded: every
+ * design has its own, and link previews (WhatsApp, search engines) ask for any of them.
+ */
 const cache = new Map<string, Buffer>();
+const CACHE_SIZE = 24;
 
 export function ogImagePng(key: string, locale: Locale): Buffer | null {
   const id = `${key}:${locale}`;
   const hit = cache.get(id);
-  if (hit) return hit;
+  if (hit) {
+    cache.delete(id);
+    cache.set(id, hit);
+    return hit;
+  }
   const spec = specFor(key, locale);
   if (!spec) return null;
 
@@ -148,6 +157,7 @@ export function ogImagePng(key: string, locale: Locale): Buffer | null {
     ${text}
   </svg>`;
   const out = renderSvgToPng(svg);
+  if (cache.size >= CACHE_SIZE) cache.delete(cache.keys().next().value!);
   cache.set(id, out);
   return out;
 }

@@ -12,6 +12,9 @@ RUN npx prisma generate && npx next build
 
 FROM base AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+# 512 MB instance: collect garbage before the heap gets near the limit (images and fonts live
+# outside it), and keep glibc from holding on to freed memory in many arenas.
+ENV NODE_OPTIONS=--max-old-space-size=320 MALLOC_ARENA_MAX=2
 # ffmpeg renders the hosts' "video for your Status".
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app /app

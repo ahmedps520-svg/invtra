@@ -10,10 +10,10 @@ import sharp from "sharp";
 const STUDIO_HREF = /href="\/studio\/(a|s|t)\/([a-z0-9-]+)\.webp(?:\?v=\d+)?"/g;
 const PAPER_HREF = /href="\/studio\/paper\.jpg(?:\?v=\d+)?"/g;
 
-/** Converted pieces, least recently used dropped first once they pass ~96 MB of data URIs. */
+/** Converted pieces, least recently used dropped first once they pass ~24 MB of data URIs (the server has 512 MB). */
 const cache = new Map<string, string>();
 let cacheBytes = 0;
-const CACHE_BYTES = 96 * 1024 * 1024;
+const CACHE_BYTES = 24 * 1024 * 1024;
 
 function remember(key: string, uri: string) {
   cache.set(key, uri);

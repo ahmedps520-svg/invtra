@@ -81,8 +81,8 @@ export async function renderProtectedPreview(event: Event, draft: PreviewDraft =
   // Rasterised straight at preview size: no full-size image is ever produced for a preview.
   const png = renderSvgToPng(svg, PREVIEW_WIDTH);
   const jpeg = await protectImage(png);
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
   cache.set(hash, jpeg);
-  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
   return jpeg;
 }
 
