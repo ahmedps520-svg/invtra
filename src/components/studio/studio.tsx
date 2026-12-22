@@ -9,6 +9,7 @@ import type { CanvasRenderContext } from "@/lib/canvas/render";
 import { CANVAS_H, CANVAS_W, type CanvasDoc, type CanvasElement } from "@/lib/canvas/schema";
 import { templateToCanvas } from "@/lib/canvas/templates";
 import { getTheme } from "@/lib/themes/registry";
+import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/components/editor/use-card-props";
 import { cn } from "@/lib/utils";
@@ -162,6 +163,7 @@ function Shell({ started }: { started: boolean }) {
       </div>
       {!desktop ? <BottomRail /> : null}
       <HelpDialog />
+      <ConflictDialog />
     </div>
   );
 }
@@ -390,6 +392,35 @@ const TIPS: [string, string][] = [
   ["Alt while resizing", "resizes from the centre"],
   ["Side handles on a picture", "crop it"],
 ];
+
+/** The design was saved from another tab, or by a colleague, while it was open here. */
+function ConflictDialog() {
+  const s = useStudio();
+  return (
+    <Dialog
+      open={s.conflictOpen}
+      onClose={() => s.setConflictOpen(false)}
+      title="This design changed somewhere else"
+      size="sm"
+      footer={
+        <>
+          <Button variant="outline" onClick={s.keepMine}>
+            Keep mine
+          </Button>
+          <Button onClick={s.openLatest}>Open the other version</Button>
+        </>
+      }
+    >
+      <div dir="ltr" className="space-y-3 text-[14px] leading-relaxed text-ink-soft">
+        <p>It was saved from another tab, or by someone else, after you opened it here. Your latest changes aren’t saved, so nothing was overwritten.</p>
+        <p>
+          <strong className="font-medium text-ink">Keep mine</strong> replaces the other version with what you see here.{" "}
+          <strong className="font-medium text-ink">Open the other version</strong> drops your unsaved changes. To carry some over, close this first and copy those pieces: they can be pasted after it opens.
+        </p>
+      </div>
+    </Dialog>
+  );
+}
 
 function HelpDialog() {
   const s = useStudio();

@@ -1,14 +1,14 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { db } from "@/server/db";
-import { badRequest, ok, parseJson, requireApiUser, route } from "@/server/http";
+import { badRequest, conflict, HttpError, ok, parseJson, requireApiUser, route } from "@/server/http";
 import { getEditableEvent } from "@/server/events/access";
 import { eventDesign } from "@/server/events/design";
 import { assertEventUpload } from "@/server/uploads";
 import { staleAcceptedCount } from "@/server/sending/service";
 import { canUseStudio, guardCanvas } from "@/server/studio/access";
-import { deepMerge, designPatchSchema, designSchema } from "@/lib/design/schema";
+import { deepMerge, designPatchSchema, designSchema, type InvitationDesign } from "@/lib/design/schema";
 import { getTheme, isThemeKey } from "@/lib/themes/registry";
 import { designSourcesFor } from "@/lib/products";
 
@@ -26,7 +26,16 @@ const bodySchema = z.object({
   musicKey: z.string().max(400).nullable().optional(),
   /** Turn the Studio design on or off (staff, custom events), keeping the document itself. */
   canvasEnabled: z.boolean().optional(),
+  /**
+   * Studio saves: the saves (`canvas.rev`) this editor knows of. When the stored design comes from
+   * any other save — a second tab, a colleague — nothing is overwritten and the answer is
+   * 409 studio_conflict. "" stands for a design never saved in Studio.
+   */
+  canvasBase: z.array(z.string().max(40)).max(50).optional(),
 });
+
+/** The design without its save marker, which doesn't change the card. */
+const printed = (d: InvitationDesign) => JSON.stringify({ ...d, canvas: { ...d.canvas, rev: undefined } });
 
 /** Save the design editor. Anything that changes the printed card bumps contentVersion. */
 export const PATCH = route<Ctx>("events.design", async (req: NextRequest, ctx) => {
@@ -43,6 +52,11 @@ export const PATCH = route<Ctx>("events.design", async (req: NextRequest, ctx) =
     themeKey = body.themeKey;
   }
   const saved = eventDesign(event);
+  const studioSave = body.canvasBase !== undefined && canUseStudio(user, event);
+  const savedRev = saved.canvas.rev ?? "";
+  if (studioSave && !body.canvasBase!.includes(savedRev)) {
+    throw new HttpError(409, "studio_conflict", "This design was changed in another tab or by someone else.", { rev: savedRev });
+  }
   let design = saved;
   if (themeKey !== event.themeKey && body.resetStyle !== false) {
     const t = getTheme(themeKey).defaults;
@@ -73,13 +87,18 @@ export const PATCH = route<Ctx>("events.design", async (req: NextRequest, ctx) =
     themeKey !== event.themeKey ||
     imageMode !== event.imageMode ||
     (custom !== undefined && (custom?.key ?? null) !== event.customImageKey) ||
-    JSON.stringify(design) !== JSON.stringify(saved);
+    printed(design) !== printed(saved);
   if (cardChanged) data.contentVersion = { increment: 1 };
   // Keep the wizard's design choice in step with the editor: an uploaded design or one of ours.
   if (imageMode !== event.imageMode && event.designSource !== "REQUEST") {
     const source = imageMode === "CUSTOM" ? "UPLOAD" : "TEMPLATE";
     if (designSourcesFor(event.product).includes(source)) data.designSource = source;
   }
-  const updated = await db.event.update({ where: { id: event.id }, data });
+  // A Studio save only lands on the version it was checked against (two saves at the same moment).
+  const where = { id: event.id, ...(studioSave ? { contentVersion: event.contentVersion } : {}) };
+  const updated = await db.event.update({ where, data }).catch((e: unknown) => {
+    if (studioSave && e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") throw conflict("busy", "Another change was being saved. Try again.");
+    throw e;
+  });
   return ok({ design, themeKey, imageMode: updated.imageMode, cardChanged, staleAccepted: await staleAcceptedCount(updated) });
 });

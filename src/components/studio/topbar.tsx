@@ -27,6 +27,7 @@ export function TopBar() {
     const ok = await s.saveNow();
     if (!ok) {
       setLeaving(false);
+      if (s.hasConflict()) return; // the dialog is asking which version to keep
       s.toast("Couldn't save the latest changes. Check your connection and try again.", "error");
       return;
     }
@@ -36,6 +37,7 @@ export function TopBar() {
 
   const download = async (opts: { format: "png" | "jpg"; blank: boolean }) => {
     if (!(await s.saveNow())) {
+      if (s.hasConflict()) return;
       s.toast("Couldn't save the design, so the download would be out of date.", "error");
       return;
     }
@@ -52,6 +54,7 @@ export function TopBar() {
     if (!window.confirm("Turn off the Studio design? The card goes back to the design chosen in the Design step. The Studio design is kept, so you can turn it back on.")) return;
     try {
       await s.saveNow();
+      if (s.hasConflict()) return;
       await api(`/api/events/${s.event.id}/design`, { method: "PATCH", body: { canvasEnabled: false } });
       router.push(s.backHref);
       router.refresh();
@@ -125,8 +128,19 @@ export function TopBar() {
         ))}
       </div>
 
+      {status === "conflict" ? (
+        <button
+          type="button"
+          onClick={() => s.setConflictOpen(true)}
+          className="flex h-8 items-center gap-1.5 rounded-full bg-rosewood-soft px-3 text-[12px] font-medium text-rosewood"
+        >
+          <CloudOff className="size-3.5" />
+          <span className="sm:hidden">Not saved</span>
+          <span className="hidden sm:inline">Not saved: changed elsewhere</span>
+        </button>
+      ) : null}
       <span
-        className={cn("hidden items-center gap-1.5 px-2 text-[12px] sm:flex", status === "error" ? "text-rosewood" : "text-ink-faint")}
+        className={cn("hidden items-center gap-1.5 px-2 text-[12px]", status !== "conflict" && "sm:flex", status === "error" ? "text-rosewood" : "text-ink-faint")}
         aria-live="polite"
       >
         {status === "saving" ? <Loader2 className="size-3.5 animate-spin" /> : status === "error" ? <CloudOff className="size-3.5" /> : status === "saved" ? <Check className="size-3.5" /> : null}

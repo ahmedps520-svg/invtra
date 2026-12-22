@@ -1,5 +1,6 @@
 "use client";
 
+import { sampleDateShort } from "@/lib/card/sample-dates";
 import { sampleQrSrc } from "@/lib/marketing/samples";
 import { cn } from "@/lib/utils";
 import { usePlayOnScreen, useStoryline } from "./use-play";
@@ -13,7 +14,7 @@ export function UploadStamp({
   ar,
   labels,
 }: {
-  sample: { names: string; line: string; date: string; caption: string; label: string };
+  sample: { names: string; line: string; caption: string; label: string };
   ar: boolean;
   labels: { yours: string; stamped: string };
 }) {
@@ -47,7 +48,7 @@ export function UploadStamp({
             <p className={ar ? "mt-[6%] font-arabic-display text-[11cqw] leading-tight" : "mt-[6%] font-display text-[12.5cqw] leading-tight italic"}>{sample.names}</p>
             <p className="mt-[3cqw] font-display text-[3.4cqw] tracking-[0.3em] text-[#d9cdb4] uppercase">{sample.line}</p>
             <p className="mt-[2.5cqw] font-display text-[3.4cqw] tracking-[0.25em] text-[#c9a66b]" dir="ltr">
-              {sample.date}
+              {sampleDateShort(ar ? "ar" : "en")}
             </p>
           </div>
           <div

@@ -8,8 +8,8 @@ type Extras = {
   schedule: [string, string, string][];
   dressCode?: [string, string];
   notes?: [string, string];
-  parkingInfo?: string;
-  specialInstructions?: string;
+  parkingInfo?: [string, string];
+  specialInstructions?: [string, string];
 };
 
 /** Programme and practical details that fit each occasion's demo. */
@@ -22,7 +22,7 @@ const EXTRAS: Partial<Record<EventType, Extras>> & { WEDDING: Extras } = {
     ],
     dressCode: ["Black tie", "لباس رسمي"],
     notes: ["We are so grateful to celebrate this day with the people we love most.", "نحمد الله أن نحتفل بهذا اليوم مع أحب الناس إلى قلوبنا."],
-    parkingInfo: "Complimentary valet parking at the main entrance.",
+    parkingInfo: ["Complimentary valet parking at the main entrance.", "خدمة صفّ السيارات مجانية عند المدخل الرئيسي."],
   },
   NEWBORN: {
     schedule: [
@@ -31,8 +31,8 @@ const EXTRAS: Partial<Record<EventType, Extras>> & { WEDDING: Extras } = {
       ["20:00", "Visiting hours end", "نهاية الزيارة"],
     ],
     notes: ["Thank you for welcoming our little one with us. Visits are kept short so mother and baby can rest.", "شكرًا لمشاركتنا فرحة استقبال مولودنا. نرجو أن تكون الزيارة قصيرة لراحة الأم والمولود."],
-    parkingInfo: "Visitor parking is available at the hospital's main entrance.",
-    specialInstructions: "Please postpone your visit if you feel unwell.",
+    parkingInfo: ["Visitor parking is available at the hospital's main entrance.", "مواقف الزوار متاحة عند المدخل الرئيسي للمستشفى."],
+    specialInstructions: ["Please postpone your visit if you feel unwell.", "نرجو تأجيل الزيارة إن كنتم تشعرون بتوعّك."],
   },
   BABY_SHOWER: {
     schedule: [
@@ -96,7 +96,7 @@ const EXTRAS: Partial<Record<EventType, Extras>> & { WEDDING: Extras } = {
       ["20:00", "Networking dinner", "عشاء التواصل"],
     ],
     dressCode: ["Business formal", "لباس رسمي للأعمال"],
-    parkingInfo: "Valet parking available at the main entrance.",
+    parkingInfo: ["Valet parking available at the main entrance.", "خدمة صفّ السيارات متوفرة عند المدخل الرئيسي."],
   },
 };
 
@@ -110,6 +110,8 @@ export function sampleEvent(themeKey: ThemeKey, language: EventLanguage): Event 
   const startsAt = zonedToUtc(day, sample.startTime, "Asia/Dubai");
   const now = new Date();
   const schedule = extras.schedule;
+  // Notes with a single version (parking…) are written in the invitation's main language.
+  const own = language === "AR" ? 1 : 0;
   return {
     id: "sample",
     userId: "sample",
@@ -133,9 +135,9 @@ export function sampleEvent(themeKey: ThemeKey, language: EventLanguage): Event 
     dressCodeAr: extras.dressCode?.[1] ?? null,
     notes: extras.notes?.[0] ?? null,
     notesAr: extras.notes?.[1] ?? null,
-    parkingInfo: extras.parkingInfo ?? null,
+    parkingInfo: extras.parkingInfo?.[own] ?? null,
     accommodationInfo: null,
-    specialInstructions: extras.specialInstructions ?? null,
+    specialInstructions: extras.specialInstructions?.[own] ?? null,
     contactName: null,
     contactPhone: null,
     contactEmail: null,

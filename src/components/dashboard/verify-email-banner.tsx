@@ -18,7 +18,7 @@ const isolate = (s: string) => String.fromCodePoint(0x2068) + s + String.fromCod
 
 /**
  * Until the email is verified: a banner on every dashboard page with the days left, and a
- * reminder popup once a day.
+ * reminder popup once a day — on the events list only, never over a form being filled in.
  */
 export function VerifyEmailBanner({ verification, email }: { verification: Extract<Verification, { verified: false }>; email: string }) {
   const { dict, locale } = useI18n();
@@ -27,7 +27,9 @@ export function VerifyEmailBanner({ verification, email }: { verification: Extra
   const timeZone = useSyncExternalStore(noop, () => Intl.DateTimeFormat().resolvedOptions().timeZone, () => "Asia/Riyadh");
   const [popup, setPopup] = useState(false);
 
+  const home = pathname === "/dashboard";
   useEffect(() => {
+    if (!home) return;
     let seen: string | null = null;
     try {
       seen = localStorage.getItem(VERIFY_REMINDER_KEY);
@@ -37,7 +39,7 @@ export function VerifyEmailBanner({ verification, email }: { verification: Extra
     if (seen === todayKey()) return;
     const id = setTimeout(() => setPopup(true), 600);
     return () => clearTimeout(id);
-  }, []);
+  }, [home]);
 
   function snooze() {
     try {
@@ -72,7 +74,7 @@ export function VerifyEmailBanner({ verification, email }: { verification: Extra
         </div>
       </div>
       <Dialog
-        open={popup}
+        open={popup && home}
         onClose={snooze}
         title={t.popupTitle}
         size="sm"

@@ -21,7 +21,7 @@
     "db:studio": "prisma studio",
     "admin:create": "tsx scripts/create-admin.ts",
     "fonts:fetch": "python3 scripts/fetch-fonts.py",
-    "start:prod": "prisma migrate deploy && tsx prisma/seed.ts && next start"
+    "start:prod": "node scripts/start-prod.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -112,11 +112,11 @@ const MORE_KEYS: TextKey[] = [
   "contactEmail",
 ];
 
-function fromInput(input?: EventInput | null): FormState {
+function fromInput(input?: EventInput | null, newLanguage: Lang = "EN"): FormState {
   const s = {} as Record<TextKey, string>;
   for (const k of TEXT_KEYS) s[k] = ((input?.[k as keyof EventInput] as string | null | undefined) ?? "").toString();
   if (!input) s.time = "19:00";
-  const language = (input?.language ?? "EN") as Lang;
+  const language = (input?.language ?? newLanguage) as Lang;
   if (language === "AR") {
     // Arabic-only events edit the Arabic fields; fall back to the primary values.
     s.titleAr ||= s.title;
@@ -261,13 +261,17 @@ export function EventForm({
   const browserTz = useBrowserTimeZone();
 
   const [form, setForm] = useState<FormState>(() => {
-    const f = fromInput(initial);
-    // A design chosen on the marketing site suggests its language.
-    if (!initial && themeKey && isThemeKey(themeKey)) f.language = getTheme(themeKey).recommendedLanguage;
+    // A new invitation starts in the host's own language. A design chosen on the marketing site
+    // suggests its language too — but never an English-only card to someone using the site in Arabic.
+    const f = fromInput(initial, locale === "ar" ? "AR" : "EN");
+    if (!initial && themeKey && isThemeKey(themeKey)) {
+      const suggested = getTheme(themeKey).recommendedLanguage;
+      if (locale !== "ar" || suggested !== "EN") f.language = suggested;
+    }
     if (!initial && occasion) f.type = occasion;
     return f;
   });
-  const [baseline, setBaseline] = useState(() => JSON.stringify(fromInput(initial)));
+  const [baseline, setBaseline] = useState(() => JSON.stringify(form));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [showMore, setShowMore] = useState(() => MORE_KEYS.some((k) => Boolean(fromInput(initial)[k])));

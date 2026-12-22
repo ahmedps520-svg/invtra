@@ -199,6 +199,8 @@ const elementList = z
 export const canvasSchema = z.object({
   /** Draw the card from this document instead of the template layout. */
   enabled: z.boolean().default(false),
+  /** Marks each Studio save, so a second tab can tell that the design changed since it was opened. */
+  rev: z.string().max(40).optional(),
   /** The INVTRA design it started from (null = blank). */
   source: z.string().max(80).nullable().default(null),
   bg: backgroundSchema.default({ color: "#FBF7F0" }),

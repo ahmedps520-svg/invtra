@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Upload } from "lucide-react";
 import type { Dictionary } from "@/lib/i18n";
 import { qrSvg } from "@/lib/qr";
+import { sampleDateShort } from "@/lib/card/sample-dates";
 import { buttonClasses } from "@/components/ui/button";
 
 /**
@@ -42,7 +43,7 @@ export function OwnDesignTile({ dict, locale, href }: { dict: Dictionary; locale
             </p>
             <p className="mt-[3cqw] font-display text-[3.4cqw] tracking-[0.3em] text-[#d9cdb4] uppercase">{s.line}</p>
             <p className="mt-[2.5cqw] font-display text-[3.4cqw] tracking-[0.25em] text-[#c9a66b]" dir="ltr">
-              {s.date}
+              {sampleDateShort(locale)}
             </p>
           </div>
           {/* QR plate, as composited onto uploaded designs */}

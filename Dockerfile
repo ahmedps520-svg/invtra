@@ -20,6 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -r
 COPY --from=build /app /app
 RUN npm prune --omit=dev --ignore-scripts && npm install --no-save prisma@6.19.3 && mkdir -p /app/storage
 EXPOSE 3000
-# Applies migrations, seeds reference data (idempotent) and starts the server on $PORT.
+# Applies migrations, seeds reference data (idempotent) and starts the server on $PORT. If the
+# database can't be reached it serves anyway and keeps retrying (see the script).
 # Run the worker from the same image with: npm run worker
-CMD ["npm", "run", "start:prod"]
+CMD ["node", "scripts/start-prod.mjs"]

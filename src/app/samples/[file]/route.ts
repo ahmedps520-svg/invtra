@@ -4,7 +4,10 @@ import { SAMPLE_LANGS, SAMPLE_QR_TOKENS, parseSampleFile, sampleFileName } from 
 import { qrSvg } from "@/lib/qr";
 import { sampleCardWebp } from "@/server/seo/sample-card";
 
-const CACHE = "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=2592000";
+/** Drawn again every two weeks, because the date printed on the samples moves on (src/lib/card/sample-dates.ts). */
+export const revalidate = 1209600;
+
+const CACHE = "public, max-age=604800, stale-while-revalidate=86400";
 
 /** The core designs in every language (and the sample QR codes) are rendered at build time; the collection and occasion variants on first request. */
 export function generateStaticParams() {

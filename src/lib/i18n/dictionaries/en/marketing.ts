@@ -66,8 +66,6 @@ export const marketing = {
     sender: "INVTRA",
     senderStatus: "Business account",
     today: "Today",
-    message:
-      "Dear Khalid, you are warmly invited to celebrate the wedding of Ahmed & Sara on Saturday, 12 December 2026.\n\nWould you like to accept this invitation?",
     footer: "Sent with INVTRA",
     accept: "Accept Invitation",
     decline: "Decline",
@@ -183,7 +181,6 @@ export const marketing = {
     vignette: {
       label: "Example of the INVTRA event dashboard",
       event: "The Wedding of Ahmed & Sara",
-      date: "Saturday, 12 December 2026",
       live: "Live",
       guests: "Guests",
       accepted: "Accepted",
@@ -373,7 +370,7 @@ export const marketing = {
     ownTitle: "Prefer your own artwork?",
     ownBody: "Upload the invitation you already have — INVTRA adds each guest's personal QR code and delivers it on WhatsApp.",
     ownCta: "Start with your design",
-    ownSample: { names: "Layla & Omar", line: "are getting married", date: "14 · 02 · 2027", caption: "Scan for your invitation", label: "Example of an uploaded design with a personal QR code added" },
+    ownSample: { names: "Layla & Omar", line: "are getting married", caption: "Scan for your invitation", label: "Example of an uploaded design with a personal QR code added" },
   },
 
   pricingPage: {

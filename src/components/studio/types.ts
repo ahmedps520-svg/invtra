@@ -53,4 +53,5 @@ export interface View {
   ty: number;
 }
 
-export type SaveStatus = "saved" | "pending" | "saving" | "error";
+/** "conflict": the design was saved from another tab or by someone else since it was opened here. */
+export type SaveStatus = "saved" | "pending" | "saving" | "error" | "conflict";

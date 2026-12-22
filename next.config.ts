@@ -25,7 +25,18 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "20mb",
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Files in /public are re-checked on every visit unless told otherwise. Artwork addresses carry
+      // ?v=…, which changes with the file, so browsers can keep them; the rest have fixed names.
+      {
+        source: "/:dir(stationery|studio)/:path*",
+        has: [{ type: "query", key: "v" }],
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=31536000" }] },
+      { source: "/:dir(brand|flags)/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }] },
+    ];
   },
 };
 

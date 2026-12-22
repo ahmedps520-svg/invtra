@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { api, ApiError } from "@/lib/api-client";
 import type { CardImage } from "@/lib/card/build";
 import { SAMPLE_GUEST } from "@/lib/card/sample";
+import { newId } from "@/lib/canvas/ids";
 import { initialState, studioReducer, type StudioAction, type StudioState } from "@/lib/canvas/history";
 import { addElements, fitElement, patchElements, removeElements, updateElements } from "@/lib/canvas/ops";
 import type { CanvasRenderContext } from "@/lib/canvas/render";
@@ -51,6 +52,13 @@ interface StudioContextValue extends StudioProps {
   deleteUpload: (u: StudioUpload) => Promise<void>;
   saveStatus: SaveStatus;
   saveNow: () => Promise<boolean>;
+  /** The design was saved elsewhere since it was opened here: asks which version to keep. */
+  conflictOpen: boolean;
+  setConflictOpen: (v: boolean) => void;
+  /** A save just now was held back by a conflict (for event handlers). */
+  hasConflict: () => boolean;
+  keepMine: () => void;
+  openLatest: () => void;
   /** The properties sheet on small screens. */
   inspectorOpen: boolean;
   setInspectorOpen: (v: boolean) => void;
@@ -185,25 +193,45 @@ export function StudioProvider({ props, initialDoc, children }: { props: StudioP
   const retryDelay = useRef(0);
   const eventId = props.event.id;
   const saveRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
+  // The saves this tab knows of: the one it opened with and its own (one may have reached the
+  // server even though its answer was lost). Anything else stored there is someone else's work.
+  const knownRevs = useRef<string[]>([props.canvas.rev ?? ""]);
+  /** The other save's marker while the person hasn't chosen which version to keep. */
+  const conflictRef = useRef<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [conflictOpen, setConflictOpen] = useState(false);
 
   const doSave = useCallback(async (): Promise<boolean> => {
     const { version, doc } = latest.current.state;
     if (version === savedRef.current) return true;
+    if (conflictRef.current !== null) {
+      setConflictOpen(true);
+      return false;
+    }
     setSaving(true);
+    const rev = newId();
+    knownRevs.current = [...knownRevs.current.slice(-20), rev];
     try {
       await api(`/api/events/${eventId}/design`, {
         method: "PATCH",
         // From now on the card is drawn from the Studio design (also when it was the uploaded-artwork card).
-        body: { imageMode: "GENERATED", design: { canvas: { ...doc, enabled: true } } },
+        body: { imageMode: "GENERATED", design: { canvas: { ...doc, enabled: true, rev } }, canvasBase: knownRevs.current },
       });
+      knownRevs.current = [rev];
       savedRef.current = version;
       setSavedVersion(version);
       setFailed(false);
       retryDelay.current = 0;
       return true;
     } catch (e) {
+      if (e instanceof ApiError && e.code === "studio_conflict") {
+        conflictRef.current = e.fields?.rev ?? "";
+        setConflict(true);
+        setConflictOpen(true);
+        return false;
+      }
       setFailed(true);
-      const transient = !(e instanceof ApiError) || e.status === 0 || e.status === 429 || e.status >= 500;
+      const transient = !(e instanceof ApiError) || e.status === 0 || e.status === 429 || e.status >= 500 || e.code === "busy";
       if (transient) {
         retryDelay.current = Math.min(60_000, retryDelay.current ? retryDelay.current * 2 : 3000);
         if (retryTimer.current) clearTimeout(retryTimer.current);
@@ -227,10 +255,10 @@ export function StudioProvider({ props, initialDoc, children }: { props: StudioP
   }, [saveNow]);
 
   useEffect(() => {
-    if (state.version === savedVersion) return;
+    if (state.version === savedVersion || conflict) return;
     const t = setTimeout(() => void saveRef.current(), AUTOSAVE_MS);
     return () => clearTimeout(t);
-  }, [state.version, savedVersion]);
+  }, [state.version, savedVersion, conflict]);
 
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -246,7 +274,22 @@ export function StudioProvider({ props, initialDoc, children }: { props: StudioP
     };
   }, []);
 
-  const saveStatus: SaveStatus = saving ? "saving" : failed ? "error" : state.version !== savedVersion ? "pending" : "saved";
+  /** Keep this tab's design, replacing the other version. */
+  const keepMine = useCallback(() => {
+    if (conflictRef.current !== null) knownRevs.current = [conflictRef.current];
+    conflictRef.current = null;
+    setConflict(false);
+    setConflictOpen(false);
+    void saveRef.current();
+  }, []);
+  /** Open the other version instead, dropping what this tab hasn't saved. */
+  const openLatest = useCallback(() => {
+    savedRef.current = latest.current.state.version; // nothing left to warn about on the way out
+    window.location.reload();
+  }, []);
+  const hasConflict = useCallback(() => conflictRef.current !== null, []);
+
+  const saveStatus: SaveStatus = conflict ? "conflict" : saving ? "saving" : failed ? "error" : state.version !== savedVersion ? "pending" : "saved";
 
   // ─────────────── uploads ───────────────
   const upload = useCallback(
@@ -336,6 +379,11 @@ export function StudioProvider({ props, initialDoc, children }: { props: StudioP
     deleteUpload,
     saveStatus,
     saveNow,
+    conflictOpen,
+    setConflictOpen,
+    hasConflict,
+    keepMine,
+    openLatest,
     inspectorOpen,
     setInspectorOpen,
     helpOpen,

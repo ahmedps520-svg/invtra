@@ -15,7 +15,10 @@ persistent disk for uploads and rendered invitations, and the `invtra.store` dom
    `APP_SECRET` and the webhook secrets are generated automatically.
 4. **Apply** — Render builds the Docker image, creates the database, and starts the app.
    On every start the container applies migrations, seeds themes/templates/admin
-   (idempotent) and serves on Render's `$PORT`. Health check: `/api/health`.
+   (idempotent) and serves on Render's `$PORT`. If the database can't be reached at that moment
+   (maintenance, a restart) the website starts anyway and keeps retrying in the background.
+   Health check: `/api/health` — 200 while the web server runs; `database: false` in its answer
+   means the database isn't responding.
    Your app is immediately reachable at `https://invtra.onrender.com`.
 5. **Point your domain** — the Blueprint already added `invtra.store` and `www.invtra.store`
    to the web service. In the Render Dashboard open the **invtra** web service (not the

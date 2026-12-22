@@ -2,6 +2,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n";
 import { buildCardSvg } from "@/lib/card/build";
 import { sampleCardContent, themeSampleContent } from "@/lib/card/sample";
+import { sampleDate } from "@/lib/card/sample-dates";
 import { escapeXml, measure, type TextStyle } from "@/lib/card/text";
 import { ACTIVE_THEME_LIST, getTheme, isRetired, isThemeKey, type ThemeKey } from "@/lib/themes/registry";
 import { INVITATIONS_HUB, getOccasionPage } from "@/lib/seo/occasion-pages";
@@ -75,7 +76,7 @@ const cache = new Map<string, Buffer>();
 const CACHE_SIZE = 24;
 
 export function ogImagePng(key: string, locale: Locale): Buffer | null {
-  const id = `${key}:${locale}`;
+  const id = `${key}:${locale}:${sampleDate().en}`;
   const hit = cache.get(id);
   if (hit) {
     cache.delete(id);
@@ -91,6 +92,9 @@ export function ogImagePng(key: string, locale: Locale): Buffer | null {
   const textX = ar ? W - 80 : 80;
   const anchor = ar ? "end" : "start";
   const rtl = ar ? ' direction="rtl" xml:lang="ar" text-anchor="end"' : ` text-anchor="${anchor}"`;
+  // The renderer works out each line's direction from its characters: a right-to-left mark keeps a
+  // full stop at the end of an Arabic line on its left, where it belongs.
+  const mark = ar ? "\u200F" : "";
   const titleStyle: TextStyle = ar ? { family: "Amiri", weight: 700, size: 56 } : { family: "Cormorant Garamond", weight: 500, size: 62 };
   let titleLines = wrap(spec.title, titleStyle, textW, 3);
   if (titleLines.length === 3) {
@@ -107,12 +111,12 @@ export function ogImagePng(key: string, locale: Locale): Buffer | null {
   y += 40 + 34;
   titleLines.forEach((l, i) => {
     y += i === 0 ? titleStyle.size * 0.9 : lineH;
-    text += `<text x="${textX}" y="${y.toFixed(1)}" font-family="${titleStyle.family}" font-weight="${titleStyle.weight}" font-size="${titleStyle.size}" fill="#1e1a16"${rtl}>${escapeXml(l)}</text>`;
+    text += `<text x="${textX}" y="${y.toFixed(1)}" font-family="${titleStyle.family}" font-weight="${titleStyle.weight}" font-size="${titleStyle.size}" fill="#1e1a16"${rtl}>${escapeXml(l)}${mark}</text>`;
   });
   y += 22;
   for (const l of subLines) {
     y += subStyle.size * 1.45;
-    text += `<text x="${textX}" y="${y.toFixed(1)}" font-family="${subStyle.family}" font-size="${subStyle.size}" fill="#57504a"${rtl}>${escapeXml(l)}</text>`;
+    text += `<text x="${textX}" y="${y.toFixed(1)}" font-family="${subStyle.family}" font-size="${subStyle.size}" fill="#57504a"${rtl}>${escapeXml(l)}${mark}</text>`;
   }
   text += `<text x="${textX}" y="${H - 56}" text-anchor="${anchor}" font-family="Jost" font-weight="500" font-size="20" letter-spacing="1" fill="#84664a">invtra.store</text>`;
 

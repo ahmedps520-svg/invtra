@@ -12,7 +12,8 @@ const CACHE_SIZE = 240;
 
 /** A design rendered with sample wording and a sample QR, as WebP (see src/lib/marketing/samples.ts). */
 export async function sampleCardWebp(themeKey: ThemeKey, lang: SampleLang, occasion: EventType | null): Promise<Buffer> {
-  const id = `${themeKey}:${lang}:${occasion ?? ""}`;
+  const content = occasion ? sampleCardContent(occasion) : themeSampleContent(themeKey);
+  const id = `${themeKey}:${lang}:${occasion ?? ""}:${content.date.en}`;
   const hit = cache.get(id);
   if (hit) {
     cache.delete(id);
@@ -25,7 +26,7 @@ export async function sampleCardWebp(themeKey: ThemeKey, lang: SampleLang, occas
     theme,
     design: theme.defaults,
     language,
-    content: occasion ? sampleCardContent(occasion) : themeSampleContent(themeKey),
+    content,
     guest: lang === "ar" ? SAMPLE_GUEST.ar : SAMPLE_GUEST.en,
     qrText: null,
     qrPlaceholder: true,

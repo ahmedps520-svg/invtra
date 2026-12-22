@@ -10,7 +10,7 @@ import { fmt } from "@/lib/i18n/config";
 import { LogoMark } from "@/components/brand/logo";
 import { buttonClasses } from "@/components/ui/button";
 import { SAMPLE_HEIGHT, SAMPLE_WIDTH, sampleLang, sampleSrc } from "@/lib/marketing/samples";
-import { DEMO_CHAT, DEMO_GUEST, DEMO_UI, STUDIO_DESIGN, STUDIO_OCCASIONS, withDigits, type DemoLang, type StudioOccasion } from "@/lib/marketing/demo-copy";
+import { DEMO_GUEST, DEMO_UI, STUDIO_DESIGN, STUDIO_OCCASIONS, demoChat, withDigits, type DemoLang, type StudioOccasion } from "@/lib/marketing/demo-copy";
 import { startHref, type SendingMode } from "@/lib/marketing/links";
 import { Choices } from "./choices";
 
@@ -66,7 +66,7 @@ export function HeroStudio({
   }, [guestName, seats, language, theme]);
 
   const ui = DEMO_UI[chatLang];
-  const chat = DEMO_CHAT[occasion][chatLang];
+  const chat = demoChat(occasion, chatLang);
   const arabicText = (s: string) => (chatLang === "ar" ? withDigits(s, digits) : s);
   const message = arabicText(`${fmt(ui.dear, { name: guestName })} ${fmt(ui.invited, { invite: chat.invite })}`);
   const img = sampleSrc(theme, sampleLang(language));

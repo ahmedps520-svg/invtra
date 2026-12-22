@@ -51,7 +51,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function DesignPage({ params }: Props) {
   const { key } = await params;
   if (!isThemeKey(key) || isRetired(key)) notFound();
-  const row = await db.invitationTheme.findUnique({ where: { key }, select: { isActive: true } });
+  // Without the database the design still shows (it's only hidden when staff turned it off).
+  const row = await db.invitationTheme.findUnique({ where: { key }, select: { isActive: true } }).catch(() => null);
   if (row && !row.isActive) notFound();
   const [{ dict, locale }, user, nonce] = await Promise.all([getI18n(), getSessionUser(), headers().then((h) => h.get("x-nonce") ?? undefined)]);
   const signedIn = Boolean(user);

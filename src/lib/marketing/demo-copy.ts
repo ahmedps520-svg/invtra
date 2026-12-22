@@ -1,5 +1,6 @@
 import type { EventType } from "@prisma/client";
 import type { ThemeKey } from "@/lib/themes/types";
+import { ramadanSampleDate, sampleDate } from "@/lib/card/sample-dates";
 
 /**
  * Wording inside the marketing demos (the WhatsApp chats, the guest's page). It follows the
@@ -21,34 +22,41 @@ export const STUDIO_DESIGN: Record<StudioOccasion, ThemeKey> = {
 };
 
 type Chat = {
-  /** What the guest is invited to, after "you are warmly invited to". */
+  /** What the guest is invited to, after "you are warmly invited to". {date} is the samples' date. */
   invite: string;
   /** Who the message comes from when the host sends it from their own WhatsApp. */
   host: string;
 };
 
-export const DEMO_CHAT: Record<StudioOccasion, Record<DemoLang, Chat>> = {
+const CHATS: Record<StudioOccasion, Record<DemoLang, Chat>> = {
   WEDDING: {
-    en: { invite: "celebrate the wedding of Ahmed & Sara on Saturday, 12 December 2026", host: "Sara" },
-    ar: { invite: "حفل زفاف أحمد وسارة، يوم السبت ١٢ ديسمبر ٢٠٢٦", host: "سارة" },
+    en: { invite: "celebrate the wedding of Ahmed & Sara on {date}", host: "Sara" },
+    ar: { invite: "حفل زفاف أحمد وسارة، يوم {date}", host: "سارة" },
   },
   NEWBORN: {
-    en: { invite: "welcome baby Layla — visits from Saturday, 12 December 2026", host: "Mona" },
-    ar: { invite: "استقبال المولودة ليلى، ابتداءً من السبت ١٢ ديسمبر ٢٠٢٦", host: "منى" },
+    en: { invite: "welcome baby Layla — visits from {date}", host: "Mona" },
+    ar: { invite: "استقبال المولودة ليلى، ابتداءً من {date}", host: "منى" },
   },
   RAMADAN: {
-    en: { invite: "our Ramadan ghabga on Friday, 26 February 2027", host: "Abu Faisal" },
-    ar: { invite: "غبقة رمضان، مساء الجمعة ٢٦ فبراير ٢٠٢٧", host: "أبو فيصل" },
+    en: { invite: "our Ramadan ghabga on {date}", host: "Abu Faisal" },
+    ar: { invite: "غبقة رمضان، مساء {date}", host: "أبو فيصل" },
   },
   BIRTHDAY: {
-    en: { invite: "Mariam's birthday on Saturday, 12 December 2026", host: "Mariam" },
-    ar: { invite: "عيد ميلاد مريم، يوم السبت ١٢ ديسمبر ٢٠٢٦", host: "مريم" },
+    en: { invite: "Mariam's birthday on {date}", host: "Mariam" },
+    ar: { invite: "عيد ميلاد مريم، يوم {date}", host: "مريم" },
   },
   CORPORATE: {
-    en: { invite: "an evening of celebration and conversation on Saturday, 12 December 2026", host: "Events team" },
-    ar: { invite: "أمسية احتفاء وحوار، يوم السبت ١٢ ديسمبر ٢٠٢٦", host: "فريق الفعاليات" },
+    en: { invite: "an evening of celebration and conversation on {date}", host: "Events team" },
+    ar: { invite: "أمسية احتفاء وحوار، يوم {date}", host: "فريق الفعاليات" },
   },
 };
+
+/** The demo conversation for an occasion, with the same date as its sample card. */
+export function demoChat(occasion: StudioOccasion, lang: DemoLang): Chat {
+  const chat = CHATS[occasion][lang];
+  const date = (occasion === "RAMADAN" ? ramadanSampleDate() : sampleDate())[lang];
+  return { ...chat, invite: chat.invite.replace("{date}", lang === "ar" ? date.replace("،", "") : date) };
+}
 
 export const DEMO_GUEST: Record<DemoLang, string> = { en: "Noura", ar: "نورة" };
 

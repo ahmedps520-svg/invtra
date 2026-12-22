@@ -7,6 +7,8 @@ import { fmt } from "@/lib/i18n/config";
 import { formatNumber } from "@/lib/format";
 import type { SendingMode } from "@/lib/marketing/links";
 import { cn } from "@/lib/utils";
+import { sampleDate } from "@/lib/card/sample-dates";
+import { withDigits } from "@/lib/marketing/demo-copy";
 import { usePlayOnScreen, useStoryline } from "./use-play";
 
 const STATS = { guests: 250, accepted: 183, declined: 32, pending: 35, views: 147, scans: 98 };
@@ -57,7 +59,7 @@ export function RsvpLive({
             <div className="min-w-0">
               <p className="text-[10.5px] font-medium tracking-[0.18em] text-gold-deep uppercase rtl:text-[12px]">{c.example}</p>
               <p className="mt-1 font-display text-[1.45rem] leading-tight text-ink">{v.event}</p>
-              <p className="mt-0.5 text-[12.5px] text-ink-faint">{v.date}</p>
+              <p className="mt-0.5 text-[12.5px] text-ink-faint">{withDigits(sampleDate()[locale], "latn")}</p>
             </div>
             <span className="inline-flex items-center gap-2 rounded-full border border-sage/25 bg-sage-soft px-3 py-1 text-[12px] font-medium text-sage">
               <span className="relative flex size-2">

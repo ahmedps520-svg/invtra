@@ -7,7 +7,7 @@ import { THEME_KEYS, type ThemeKey } from "@/lib/themes/types";
  * The same card engine as the real invitations, rasterised once (at build time) instead of
  * shipping 25–120 KB of inline SVG per card. Bump SAMPLE_VERSION when the designs change.
  */
-export const SAMPLE_VERSION = "1";
+export const SAMPLE_VERSION = "2";
 
 /** Rendered width in pixels (cards are 4:5, so 720 × 900). */
 export const SAMPLE_WIDTH = 720;

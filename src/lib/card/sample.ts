@@ -1,6 +1,7 @@
 import type { EventType } from "@prisma/client";
 import type { CardContent } from "./build";
 import { getTheme } from "@/lib/themes/registry";
+import { ramadanSampleDate, sampleDate } from "./sample-dates";
 
 /** Sample content per occasion, used for theme previews (landing page, gallery, demos). */
 type Sample = Omit<CardContent, "eventType" | "date" | "time"> & {
@@ -10,15 +11,13 @@ type Sample = Omit<CardContent, "eventType" | "date" | "time"> & {
   startTime: string;
 };
 
-const DATE = { en: "Saturday, 12 December 2026", ar: "السبت، ١٢ ديسمبر ٢٠٢٦" };
-
-export const SAMPLES: Partial<Record<EventType, Sample>> & { WEDDING: Sample } = {
+/** The wording; the date is added when a sample is used, so it is always ahead. */
+const SAMPLES: Partial<Record<EventType, Omit<Sample, "date">>> & { WEDDING: Omit<Sample, "date"> } = {
   WEDDING: {
     title: "The Wedding of Ahmed & Sara",
     titleAr: "حفل زفاف أحمد وسارة",
     hostNames: "Ahmed & Sara",
     hostNamesAr: "أحمد و سارة",
-    date: DATE,
     time: { en: "7:30 PM", ar: "٧:٣٠ م" },
     startTime: "19:30",
     venueName: "The Grand Ballroom, Four Seasons",
@@ -31,7 +30,6 @@ export const SAMPLES: Partial<Record<EventType, Sample>> & { WEDDING: Sample } =
     titleAr: "أهلًا بالمولود يوسف",
     hostNames: "Yousef",
     hostNamesAr: "يوسف",
-    date: DATE,
     time: { en: "4:00 PM – 8:00 PM", ar: "٤:٠٠ – ٨:٠٠ م" },
     startTime: "16:00",
     venueName: "Al Zahra Hospital, Suite 512",
@@ -44,7 +42,6 @@ export const SAMPLES: Partial<Record<EventType, Sample>> & { WEDDING: Sample } =
     titleAr: "حفل استقبال مولود لينا وعمر",
     hostNames: "Lina & Omar",
     hostNamesAr: "لينا و عمر",
-    date: DATE,
     time: { en: "5:00 PM", ar: "٥:٠٠ م" },
     startTime: "17:00",
     venueName: "The Garden Café",
@@ -57,7 +54,6 @@ export const SAMPLES: Partial<Record<EventType, Sample>> & { WEDDING: Sample } =
     titleAr: "عقيقة يوسف",
     hostNames: "Yousef",
     hostNamesAr: "يوسف",
-    date: DATE,
     time: { en: "1:00 PM", ar: "١:٠٠ م" },
     startTime: "13:00",
     venueName: "Al Mansoori Majlis",
@@ -70,7 +66,6 @@ export const SAMPLES: Partial<Record<EventType, Sample>> & { WEDDING: Sample } =
     titleAr: "ليلة حناء سارة",
     hostNames: "Sara",
     hostNamesAr: "سارة",
-    date: DATE,
     time: { en: "8:00 PM", ar: "٨:٠٠ م" },
     startTime: "20:00",
     venueName: "Al Waha Hall",
@@ -83,7 +78,6 @@ export const SAMPLES: Partial<Record<EventType, Sample>> & { WEDDING: Sample } =
     titleAr: "عيد ميلاد مريم",
     hostNames: "Mariam",
     hostNamesAr: "مريم",
-    date: DATE,
     time: { en: "7:00 PM", ar: "٧:٠٠ م" },
     startTime: "19:00",
     venueName: "The Rooftop, Address Downtown",
@@ -96,7 +90,6 @@ export const SAMPLES: Partial<Record<EventType, Sample>> & { WEDDING: Sample } =
     titleAr: "حفل تخرج مريم",
     hostNames: "Mariam Al Hashimi",
     hostNamesAr: "مريم الهاشمي",
-    date: DATE,
     time: { en: "6:00 PM", ar: "٦:٠٠ م" },
     startTime: "18:00",
     venueName: "Al Hashimi Residence",
@@ -109,7 +102,6 @@ export const SAMPLES: Partial<Record<EventType, Sample>> & { WEDDING: Sample } =
     titleAr: "الذكرى الخامسة والعشرون لزواج خالد ونورة",
     hostNames: "Khalid & Noura",
     hostNamesAr: "خالد و نورة",
-    date: DATE,
     time: { en: "8:00 PM", ar: "٨:٠٠ م" },
     startTime: "20:00",
     venueName: "Pierchic, Al Qasr",
@@ -122,7 +114,6 @@ export const SAMPLES: Partial<Record<EventType, Sample>> & { WEDDING: Sample } =
     titleAr: "غبقة رمضانية",
     hostNames: "The Al Mansoori Family",
     hostNamesAr: "عائلة المنصوري",
-    date: { en: "Friday, 26 February 2027", ar: "الجمعة، ٢٦ فبراير ٢٠٢٧" },
     time: { en: "9:30 PM", ar: "٩:٣٠ م" },
     startTime: "21:30",
     venueName: "Al Mansoori Majlis",
@@ -135,7 +126,6 @@ export const SAMPLES: Partial<Record<EventType, Sample>> & { WEDDING: Sample } =
     titleAr: "أمسية إطلاق إنفترا",
     hostNames: "INVTRA",
     hostNamesAr: "إنفترا",
-    date: DATE,
     time: { en: "6:30 PM", ar: "٦:٣٠ م" },
     startTime: "18:30",
     venueName: "Museum of the Future",
@@ -146,7 +136,7 @@ export const SAMPLES: Partial<Record<EventType, Sample>> & { WEDDING: Sample } =
 };
 
 export function sampleFor(type: EventType): Sample {
-  return SAMPLES[type] ?? SAMPLES.WEDDING;
+  return { ...(SAMPLES[type] ?? SAMPLES.WEDDING), date: type === "RAMADAN" ? ramadanSampleDate() : sampleDate() };
 }
 
 export function sampleCardContent(type: EventType = "WEDDING"): CardContent {

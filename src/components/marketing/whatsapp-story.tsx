@@ -5,7 +5,7 @@ import { CheckCheck, ChevronLeft, CornerUpLeft, Link2, RotateCcw, SquareArrowOut
 import type { Locale } from "@/lib/i18n/config";
 import { fmt } from "@/lib/i18n/config";
 import { LogoMark } from "@/components/brand/logo";
-import { DEMO_CHAT, DEMO_UI } from "@/lib/marketing/demo-copy";
+import { DEMO_UI, demoChat } from "@/lib/marketing/demo-copy";
 import { SAMPLE_HEIGHT, SAMPLE_WIDTH, sampleQrSrc, sampleSrc } from "@/lib/marketing/samples";
 import type { SendingMode } from "@/lib/marketing/links";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ export function WhatsAppStory({
   const pop = playing ? "ivx-pop" : "";
 
   const ui = DEMO_UI[locale];
-  const chat = DEMO_CHAT.WEDDING[locale];
+  const chat = demoChat("WEDDING", locale);
   const name = GUEST[locale];
   const invite = `${fmt(ui.dear, { name })} ${fmt(ui.invited, { invite: chat.invite })}`;
   const thumb = sampleSrc("redoute", locale);
