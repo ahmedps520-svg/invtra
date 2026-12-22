@@ -8,7 +8,7 @@ import { newId } from "@/lib/canvas/ids";
 import { initialState, studioReducer, type StudioAction, type StudioState } from "@/lib/canvas/history";
 import { addElements, fitElement, patchElements, removeElements, updateElements } from "@/lib/canvas/ops";
 import type { CanvasRenderContext } from "@/lib/canvas/render";
-import type { CanvasDoc, CanvasElement } from "@/lib/canvas/schema";
+import { pageOf, type CanvasDoc, type CanvasElement } from "@/lib/canvas/schema";
 import type { Point } from "@/lib/canvas/geometry";
 import { useToast } from "@/components/ui/toast";
 import { useMediaQuery } from "@/components/editor/use-card-props";
@@ -129,11 +129,12 @@ export function StudioProvider({ props, initialDoc, children }: { props: StudioP
   const visibleCenter = useCallback((): Point => {
     const el = stageRef.current;
     const v = latest.current.view;
-    if (!el) return { x: 540, y: 675 };
+    const page = pageOf(latest.current.state.doc);
+    if (!el) return { x: page.w / 2, y: page.h / 2 };
     const r = el.getBoundingClientRect();
     const x = (r.width / 2 - v.tx) / v.z;
     const y = (r.height / 2 - v.ty) / v.z;
-    return { x: Math.min(1000, Math.max(80, x)), y: Math.min(1270, Math.max(80, y)) };
+    return { x: Math.min(page.w - 80, Math.max(80, x)), y: Math.min(page.h - 80, Math.max(80, y)) };
   }, []);
 
   // ─────────────── changes ───────────────

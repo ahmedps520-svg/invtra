@@ -10,8 +10,7 @@ import { getAsset } from "./assets";
 import { newId } from "./ids";
 import { DIVIDER_SIZE, verticalMetrics } from "./render";
 import {
-  CANVAS_H,
-  CANVAS_W,
+  PAGES,
   DIVIDER_STYLES,
   makeElement,
   type CanvasDoc,
@@ -291,7 +290,7 @@ export function layoutLayers(opts: {
   return els;
 }
 
-/** A design as a Studio document. */
+/** A design as a Studio document, on the 4:5 card it was drawn for (see resizeDoc for the tall page). */
 export function templateToCanvas(
   tpl: TemplateJson | null,
   opts: { key: string; theme: ThemeDefinition; design: InvitationDesign; language: CardLanguage; content: CardContent },
@@ -309,8 +308,8 @@ export function templateToCanvas(
           shape: f.type === "arch" ? "arch" : f.type === "oval" ? "ellipse" : "rect",
           x: inset,
           y: f.type === "arch" ? (f.top ?? 60) : inset,
-          w: CANVAS_W - inset * 2,
-          h: CANVAS_H - inset * 2 - (f.type === "arch" ? (f.top ?? 60) - inset : 0),
+          w: PAGES.card.w - inset * 2,
+          h: PAGES.card.h - inset * 2 - (f.type === "arch" ? (f.top ?? 60) - inset : 0),
           radius: f.type === "round" ? (f.radius ?? 30) : 0,
           fill: null,
           stroke: foil ? null : (f.color ?? "#B08D57"),
@@ -348,6 +347,7 @@ export function templateToCanvas(
   return {
     enabled: true,
     source: opts.key,
+    size: "card",
     bg: {
       color: paper?.c ?? p.background,
       color2: paper && paper.c2 !== paper.c ? paper.c2 : null,

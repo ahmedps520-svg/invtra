@@ -6,7 +6,7 @@ import { SAMPLE_GUEST } from "@/lib/card/sample";
 import { photoElement, qrElement, shapeElement, textElement, PRESET_TEXT } from "@/lib/canvas/factory";
 import { fitElement } from "@/lib/canvas/ops";
 import type { CanvasRenderContext } from "@/lib/canvas/render";
-import { CANVAS_H, CANVAS_W, type CanvasDoc, type CanvasElement } from "@/lib/canvas/schema";
+import { PAGES, type CanvasDoc, type CanvasElement } from "@/lib/canvas/schema";
 import { templateToCanvas } from "@/lib/canvas/templates";
 import { getTheme } from "@/lib/themes/registry";
 import { Button } from "@/components/ui/button";
@@ -79,14 +79,17 @@ async function startingDoc(props: StudioProps & { customImage?: { key: string; w
   if (props.customImage) {
     // The uploaded artwork, covering the card, with the QR where it was placed on it.
     const u = { key: props.customImage.key, width: props.customImage.width, height: props.customImage.height };
-    const photo = fillFrame({ ...photoElement(u), x: 0, y: 0, w: CANVAS_W, h: CANVAS_H }, { id: "", kind: "CUSTOM_INVITATION", url: null, ...u });
+    // Phone-shaped artwork opens on the tall page, so hardly any of it is cropped.
+    const size = u.height / u.width > 1.5 ? "tall" : "card";
+    const page = PAGES[size];
+    const photo = fillFrame({ ...photoElement(u), x: 0, y: 0, ...page }, { id: "", kind: "CUSTOM_INVITATION", url: null, ...u });
     const els: CanvasElement[] = [{ ...photo, name: "Uploaded artwork" }];
     if (props.event.qrOn) {
       const q = props.design.customQr;
-      const w = Math.max(150, q.size * CANVAS_W);
-      els.push(qrElement(props.design, { x: q.x * CANVAS_W, y: q.y * CANVAS_H }, w));
+      const w = Math.max(150, q.size * page.w);
+      els.push(qrElement(props.design, { x: q.x * page.w, y: q.y * page.h }, w));
     }
-    return { enabled: true, source: null, bg: { color: p.background, color2: null, texture: 0, vignette: 0, washes: [], image: null }, elements: els };
+    return { enabled: true, source: null, size, bg: { color: p.background, color2: null, texture: 0, vignette: 0, washes: [], image: null }, elements: els };
   }
   const key = props.event.themeKey;
   const tpl = await loadTemplate(key);

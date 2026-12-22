@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CardPreview } from "@/components/invitation/card-preview";
+import { cardPage } from "@/lib/canvas/doc";
 import { cn } from "@/lib/utils";
 import type { InvitationDesign } from "@/lib/design/schema";
 import { useEditor } from "./editor-context";
@@ -63,8 +64,9 @@ function ProtectedDraftCard({ override, className, title, fit }: { override?: Ov
 
   useEffect(() => () => void (src && URL.revokeObjectURL(src)), [src]);
 
+  const page = cardPage(design);
   const custom = customImageKey ? uploads[customImageKey] : null;
-  const ratio = custom?.width && custom.height ? `${custom.width} / ${custom.height}` : "1080 / 1350";
+  const ratio = custom?.width && custom.height ? `${custom.width} / ${custom.height}` : `${page.w} / ${page.h}`;
   return (
     <div
       role="img"

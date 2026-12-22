@@ -1,9 +1,14 @@
 import type { InvitationDesign } from "@/lib/design/schema";
-import type { CanvasDoc } from "./schema";
+import { pageOf, PAGES, type CanvasDoc, type Page } from "./schema";
 
 /** The card is drawn from the Studio document (rather than the template layout). */
 export function isCanvasCard(design: Pick<InvitationDesign, "canvas"> | null | undefined): boolean {
   return Boolean(design?.canvas?.enabled && design.canvas.elements.length);
+}
+
+/** The size an event's designed card prints at: a Studio document's own page, otherwise the 4:5 card. */
+export function cardPage(design: Pick<InvitationDesign, "canvas"> | null | undefined): Page {
+  return isCanvasCard(design) ? pageOf(design!.canvas) : PAGES.card;
 }
 
 /** Storage keys of the photos a document uses (its elements and its background). */

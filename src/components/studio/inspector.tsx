@@ -35,16 +35,19 @@ import {
 import { getAsset } from "@/lib/canvas/assets";
 import { FIELDS } from "@/lib/canvas/fields";
 import { elementLabel } from "@/lib/canvas/ops";
-import { hasItalic, layoutText, textValue } from "@/lib/canvas/render";
-import { DIVIDER_STYLES, MASKS, QR_ELEMENT_STYLES, SHAPES, TEXT_EFFECTS, type CanvasElement, type DividerElement, type ImageElement, type QrElement, type ShapeElement, type TextElement } from "@/lib/canvas/schema";
+import { hasItalic, isGuestQr, layoutText, qrLink, textValue } from "@/lib/canvas/render";
+import { ICONS } from "@/lib/canvas/icons";
+import { DIVIDER_STYLES, MASKS, QR_ELEMENT_STYLES, SHAPES, TEXT_EFFECTS, pageOf, type CanvasElement, type DividerElement, type IconElement, type ImageElement, type QrElement, type ShapeElement, type TextElement } from "@/lib/canvas/schema";
 import { FONT_WEIGHTS, FONTS } from "@/lib/design/fonts";
 import { measure } from "@/lib/card/text";
 import { cn } from "@/lib/utils";
 import { useActions } from "./actions";
 import { ColorButton, FontPicker, IconToggle, NumberField, Row, Section, Seg, Slider } from "./controls";
+import { IconArt } from "./icon-art";
+import { SizePicker } from "./size-picker";
 import { useStudio } from "./studio-context";
 
-const TYPE_NAMES: Record<CanvasElement["type"], string> = { text: "Text", image: "Picture", shape: "Shape", divider: "Divider", qr: "QR code" };
+const TYPE_NAMES: Record<CanvasElement["type"], string> = { text: "Text", image: "Picture", shape: "Shape", divider: "Divider", icon: "Icon", qr: "QR code" };
 
 /** Colours used in the design (offered first in colour pickers). */
 function useDocColors(): string[] {
@@ -61,7 +64,7 @@ function useDocColors(): string[] {
         add(e.fill);
         add(e.stroke);
       }
-      if (e.type === "divider") add(e.color);
+      if (e.type === "divider" || e.type === "icon") add(e.color);
     }
     return [...set].slice(0, 16);
   }, [doc, design]);
@@ -135,6 +138,7 @@ function SingleInspector({ el }: { el: CanvasElement }) {
           {el.type === "image" ? <ImageControls el={el} /> : null}
           {el.type === "shape" ? <ShapeControls el={el} /> : null}
           {el.type === "divider" ? <DividerControls el={el} /> : null}
+          {el.type === "icon" ? <IconControls els={[el]} /> : null}
           {el.type === "qr" ? <QrControls el={el} /> : null}
           <Arrange el={el} />
         </fieldset>
@@ -148,6 +152,7 @@ function MultiInspector() {
   const a = useActions();
   const sel = s.selected;
   const texts = sel.filter((e): e is TextElement => e.type === "text");
+  const icons = sel.filter((e): e is IconElement => e.type === "icon");
   const grouped = sel.some((e) => e.group);
   const opacity = sel[0].opacity;
   return (
@@ -184,6 +189,7 @@ function MultiInspector() {
           <AlignButtons onAlign={a.alignToPage} />
         </Section>
         {texts.length === sel.length ? <TextControls els={texts} /> : null}
+        {icons.length === sel.length ? <IconControls els={icons} /> : null}
         <Section title="Layer">
           <ArrangeButtons />
           <Slider label="Transparency" value={opacity} onChange={(v) => s.patch(s.selection, { opacity: v }, "opacity")} format={(v) => `${Math.round((1 - v) * 100)}%`} />
@@ -244,7 +250,7 @@ function Arrange({ el }: { el: CanvasElement }) {
   const set = (p: Record<string, number>, key: string) => s.patch([el.id], p, key);
   const ratio = el.w / el.h;
   const autoH = el.type === "text" || el.type === "qr" || el.type === "divider";
-  const keep = el.type === "image" || el.type === "qr" || el.type === "divider";
+  const keep = el.type === "image" || el.type === "icon" || el.type === "qr" || el.type === "divider";
   return (
     <>
       <Section title="Position & size">
@@ -605,7 +611,48 @@ function ShapeControls({ el }: { el: ShapeElement }) {
   );
 }
 
-// ─────────────────────────── dividers & QR ───────────────────────────
+// ─────────────────────────── icons, dividers & QR ───────────────────────────
+
+/** One icon, or several at once (they share a colour and line, but keep their own drawing). */
+function IconControls({ els }: { els: IconElement[] }) {
+  const s = useStudio();
+  const colors = useDocColors();
+  const el = els[0];
+  const set = (p: Partial<IconElement>, key?: string) =>
+    s.patch(
+      els.map((e) => e.id),
+      p,
+      key,
+    );
+  return (
+    <Section title={els.length > 1 ? "Icons" : "Icon"}>
+      <Row label="Colour">
+        <ColorButton label="Icon colour" value={el.color} foil={el.foil} docColors={colors} onChange={(c) => c && set({ color: c, foil: null }, "color")} onFoil={(foil) => set({ foil })} />
+      </Row>
+      <Slider label="Line thickness" value={el.stroke} min={0.6} max={2.6} step={0.1} format={(v) => v.toFixed(1)} onChange={(v) => set({ stroke: v }, "stroke")} />
+      {els.length === 1 ? (
+        <>
+          <p className="mb-1.5 mt-2 text-[12.5px] text-ink-soft">Change to</p>
+          <div className="grid max-h-44 grid-cols-6 gap-1 overflow-y-auto overscroll-contain rounded-lg border border-line p-1">
+            {[...ICONS.values()].map((i) => (
+              <button
+                key={i.key}
+                type="button"
+                title={i.name.en}
+                aria-label={i.name.en}
+                aria-pressed={el.icon === i.key}
+                onClick={() => set({ icon: i.key })}
+                className={cn("grid aspect-square place-items-center rounded-md transition", el.icon === i.key ? "bg-violet-100 text-violet-800" : "text-ink-soft hover:bg-sand hover:text-ink")}
+              >
+                <IconArt icon={i.key} className="size-5" />
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </Section>
+  );
+}
 
 function DividerControls({ el }: { el: DividerElement }) {
   const s = useStudio();
@@ -627,13 +674,59 @@ function DividerControls({ el }: { el: DividerElement }) {
   );
 }
 
+/** What a link's code says beneath it until someone writes their own words. */
+const LINK_CAPTIONS = ["موقع القاعة", "Location"];
+
 function QrControls({ el }: { el: QrElement }) {
   const s = useStudio();
   const colors = useDocColors();
   const set = (p: Partial<QrElement>, key?: string) => s.patch([el.id], p, key);
+  const link = !isGuestQr(el);
+  const ownCaption = !["", "{scan}", ...LINK_CAPTIONS].includes(el.caption);
+  const opens = (to: "guest" | "link") => {
+    if ((to === "link") === link) return;
+    set({
+      link: to === "link" ? s.event.mapsUrl || "https://" : "",
+      ...(ownCaption ? {} : { caption: to === "guest" ? "{scan}" : LINK_CAPTIONS[s.event.language === "AR" ? 0 : 1] }),
+    });
+  };
   return (
     <Section title="QR code">
-      {!s.event.qrOn ? (
+      <Row label="Opens" className="mb-1">
+        <Seg
+          value={link ? "link" : "guest"}
+          onChange={opens}
+          options={[
+            { value: "guest", label: "Guest’s invitation", title: "Each guest’s own invitation and entry code" },
+            { value: "link", label: "A link", title: "The same address on every card, such as the venue on the map" },
+          ]}
+        />
+      </Row>
+      {link ? (
+        <div className="mb-2.5">
+          <input
+            value={el.link}
+            onChange={(e) => set({ link: e.target.value.trimStart().slice(0, 500) || "https://" }, "link")}
+            onFocus={(e) => e.target.select()}
+            placeholder="https://maps.app.goo.gl/…"
+            inputMode="url"
+            dir="ltr"
+            spellCheck={false}
+            className="h-8 w-full rounded-lg border border-line px-2.5 text-[12.5px] outline-none focus:border-bronze-400"
+            aria-label="Address the code opens"
+          />
+          {!qrLink(el) ? (
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-rosewood">Paste the full address, starting with https://. Until then this code isn’t printed.</p>
+          ) : (
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-faint">Printed on every card and on the shared image. Scan it once with your phone to check where it goes.</p>
+          )}
+          {s.event.mapsUrl && el.link !== s.event.mapsUrl ? (
+            <button type="button" onClick={() => set({ link: s.event.mapsUrl! })} className="mt-1 text-[12px] font-medium text-violet-700 hover:underline">
+              Use the event’s map link
+            </button>
+          ) : null}
+        </div>
+      ) : !s.event.qrOn ? (
         <div className="mb-2.5 flex gap-2 rounded-lg bg-ochre-soft px-3 py-2 text-[12px] text-ink">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-ochre" /> The QR code is turned off for this event (Design → QR code), so it isn’t printed.
         </div>
@@ -668,7 +761,7 @@ function QrControls({ el }: { el: QrElement }) {
         aria-label="Line under the code"
       />
       <p className="mt-1 text-[11px] text-ink-faint">
-        <code>{"{scan}"}</code> writes “Scan for your invitation” in the card’s language.
+        {link ? "Such as “Location” or “موقع القاعة”." : <><code>{"{scan}"}</code> writes “Scan for your invitation” in the card’s language.</>}
       </p>
       {el.caption ? (
         <Row label="Its colour" className="mt-1">
@@ -686,7 +779,9 @@ function CardInspector() {
   const s = useStudio();
   const count = s.doc.elements.length;
   const smart = s.doc.elements.filter((e) => e.type === "text" && /\{(guest|admits)/.test(e.text)).length;
-  const qr = s.doc.elements.some((e) => e.type === "qr" && !e.hidden);
+  const qr = s.doc.elements.some((e) => isGuestQr(e) && !e.hidden);
+  const brokenLink = s.doc.elements.find((e) => e.type === "qr" && e.link && !e.hidden && !qrLink(e));
+  const page = pageOf(s.doc);
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Header title="The card" />
@@ -703,8 +798,18 @@ function CardInspector() {
             </li>
             <li className="flex items-start gap-2">
               <span className="mt-1 size-2 shrink-0 rounded-full bg-sage" />
-              <span className="text-ink-soft">{count} layers · 1080 × 1350 (prints at 2160 × 2700)</span>
+              <span className="text-ink-soft">
+                {count} layers · {page.w} × {page.h} (prints at {page.w * 2} × {page.h * 2})
+              </span>
             </li>
+            {brokenLink ? (
+              <li className="flex items-start gap-2">
+                <span className="mt-1 size-2 shrink-0 rounded-full bg-rosewood" />
+                <button type="button" onClick={() => s.select([brokenLink.id])} className="text-start text-ink-soft underline decoration-line-strong underline-offset-2 hover:text-ink">
+                  A link’s QR code has no complete address yet, so it won’t be printed
+                </button>
+              </li>
+            ) : null}
           </ul>
           <div className="mt-3 flex gap-2">
             <button type="button" onClick={() => s.setMode("guest")} className="h-8 flex-1 rounded-lg border border-line bg-white text-[12px] text-ink-soft transition hover:border-violet-300">
@@ -714,6 +819,9 @@ function CardInspector() {
               Shared image
             </button>
           </div>
+        </Section>
+        <Section title="Card size">
+          <SizePicker />
         </Section>
         <Section title="Good to know">
           <ul className="list-disc space-y-1.5 ps-4 text-[12px] leading-relaxed text-ink-soft">

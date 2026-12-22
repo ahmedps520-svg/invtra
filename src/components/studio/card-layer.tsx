@@ -2,7 +2,7 @@
 
 import { memo, useMemo } from "react";
 import { backgroundMarkup, backingColor, buildCanvasSvg, elementMarkup, type CanvasRenderContext } from "@/lib/canvas/render";
-import { CANVAS_H, CANVAS_W, EMPTY_CANVAS, type CanvasBackground, type CanvasDoc, type CanvasElement } from "@/lib/canvas/schema";
+import { EMPTY_CANVAS, pageOf, type CanvasBackground, type CanvasDoc, type CanvasElement, type Page } from "@/lib/canvas/schema";
 
 /**
  * The card as the editor draws it: each element is its own <g>, drawn at the origin and placed by a
@@ -58,24 +58,25 @@ const ElementNode = memo(function ElementNode({ el, backing, ctx, ghost }: { el:
   return <g data-id={el.id} transform={t} opacity={ghost ? 0 : undefined} dangerouslySetInnerHTML={{ __html: markup }} />;
 });
 
-const Background = memo(function Background({ bg, ctx }: { bg: CanvasBackground; ctx: CanvasRenderContext }) {
-  const markup = cached(ctx, `bg|${JSON.stringify(bg)}`, () => backgroundMarkup(bg, ctx));
+const Background = memo(function Background({ bg, page, ctx }: { bg: CanvasBackground; page: Page; ctx: CanvasRenderContext }) {
+  const markup = cached(ctx, `bg|${page.h}|${JSON.stringify(bg)}`, () => backgroundMarkup(bg, ctx, page));
   return <g dangerouslySetInnerHTML={{ __html: markup }} />;
 });
 
 export function EditCard({ doc, ctx, ghostId }: { doc: CanvasDoc; ctx: CanvasRenderContext; ghostId: string | null }) {
   const backing = backingColor(doc.bg);
+  const page = pageOf(doc);
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`}
+      viewBox={`0 0 ${page.w} ${page.h}`}
       width="100%"
       height="100%"
       className="block select-none"
       aria-label="Invitation card"
       role="img"
     >
-      <Background bg={doc.bg} ctx={ctx} />
+      <Background bg={doc.bg} page={page} ctx={ctx} />
       {doc.elements.map((el) => (
         <ElementNode key={el.id} el={el} backing={backing} ctx={ctx} ghost={el.id === ghostId} />
       ))}

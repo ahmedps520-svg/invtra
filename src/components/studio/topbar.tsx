@@ -2,17 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, CloudOff, Download, Eye, Keyboard, Loader2, MoreHorizontal, PencilRuler, PowerOff, Redo2, Share2, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, CloudOff, Download, Eye, Keyboard, Loader2, MoreHorizontal, PencilRuler, PowerOff, Redo2, Scaling, Share2, Undo2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api-client";
+import { pageOf } from "@/lib/canvas/schema";
 import { cn } from "@/lib/utils";
 import { Popover } from "./controls";
+import { SizePicker } from "./size-picker";
 import { useStudio } from "./studio-context";
 import type { ViewMode } from "./types";
 
 const MODES: { value: ViewMode; label: string; icon: React.ReactNode; title: string }[] = [
   { value: "edit", label: "Edit", icon: <PencilRuler className="size-3.5" />, title: "Edit the card" },
   { value: "guest", label: "Guest’s card", icon: <Eye className="size-3.5" />, title: "A guest’s card: their name and QR code (a sample guest here)" },
-  { value: "teaser", label: "Shared image", icon: <Share2 className="size-3.5" />, title: "The image shared in messages and link previews (no guest name or QR code)" },
+  { value: "teaser", label: "Shared image", icon: <Share2 className="size-3.5" />, title: "The image shared in messages and link previews (no guest name or entry code)" },
 ];
 
 export function TopBar() {
@@ -64,6 +66,7 @@ export function TopBar() {
   };
 
   const status = s.saveStatus;
+  const page = pageOf(s.doc);
   return (
     <header className="flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-white px-2 sm:gap-2 sm:px-3">
       <button
@@ -148,6 +151,24 @@ export function TopBar() {
       </span>
 
       <Popover
+        label="Card size"
+        width={300}
+        trigger={({ toggle }) => (
+          <button
+            type="button"
+            onClick={toggle}
+            className="hidden h-9 items-center gap-1.5 rounded-full border border-line px-3 text-[13px] text-ink transition hover:border-violet-300 md:flex"
+            title="Card size"
+          >
+            <Scaling className="size-4" />
+            <span className="hidden xl:inline">{s.doc.size === "tall" ? "Tall 9:16" : "Card 4:5"}</span>
+          </button>
+        )}
+      >
+        {(close) => <SizePicker onPicked={close} />}
+      </Popover>
+
+      <Popover
         label="Download"
         width={260}
         trigger={({ toggle }) => (
@@ -160,7 +181,7 @@ export function TopBar() {
         {(close) => (
           <div className="space-y-1">
             {[
-              { label: "PNG, high resolution", note: "The design alone: no guest name or QR", format: "png" as const, blank: true },
+              { label: "PNG, high resolution", note: "The design alone: no guest name or entry code", format: "png" as const, blank: true },
               { label: "JPEG, high resolution", note: "The design alone, smaller file", format: "jpg" as const, blank: true },
               { label: "PNG with a sample guest", note: "As a guest receives it, with a sample QR", format: "png" as const, blank: false },
             ].map((o) => (
@@ -174,7 +195,7 @@ export function TopBar() {
                 className="block w-full rounded-lg px-2.5 py-2 text-start transition hover:bg-sand"
               >
                 <span className="block text-[13px] text-ink">{o.label}</span>
-                <span className="block text-[11.5px] text-ink-faint">{o.note} · 2160 × 2700</span>
+                <span className="block text-[11.5px] text-ink-faint">{o.note} · {page.w * 2} × {page.h * 2}</span>
               </button>
             ))}
           </div>

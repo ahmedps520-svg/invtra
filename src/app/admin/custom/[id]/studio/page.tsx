@@ -40,6 +40,7 @@ export default async function CustomStudioPage({ params }: { params: Promise<{ i
         language: event.language,
         themeKey: event.themeKey,
         qrOn: design.card.qr.enabled !== false && event.product !== "PHOTO_ONLY",
+        mapsUrl: event.mapsUrl,
       }}
       design={design}
       content={cardContent(event, design)}

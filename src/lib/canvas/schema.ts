@@ -1,16 +1,24 @@
 import { z } from "zod";
 import { FONTS, type FontKey } from "@/lib/design/fonts";
+import { ICON_KEYS } from "./icons";
 
 /**
- * INVTRA Studio documents: a free-form invitation drawn on the card's 1080 × 1350 page from
- * elements (painted pieces and ornaments, photos, text, shapes, dividers and the guest's QR).
+ * INVTRA Studio documents: a free-form invitation drawn on a page 1080 wide (the 4:5 card, or a tall
+ * 9:16 one that fills a phone's screen) from elements (painted pieces and ornaments, photos, text,
+ * shapes, icons, dividers and QR codes).
  * Stored on the design as `design.canvas`; when `enabled`, the card is drawn from it instead of
  * the template layout. Coordinates are card pixels: (x, y) is the top-left of the unrotated box,
  * rotation (degrees, clockwise) is about the box's centre.
  */
 
-export const CANVAS_W = 1080;
-export const CANVAS_H = 1350;
+export const PAGE_SIZES = ["card", "tall"] as const;
+export type PageSize = (typeof PAGE_SIZES)[number];
+export interface Page {
+  w: number;
+  h: number;
+}
+/** Card pixels of each page: the classic 4:5 card, and the 9:16 one (a phone's screen, a Status or Story). */
+export const PAGES: Record<PageSize, Page> = { card: { w: 1080, h: 1350 }, tall: { w: 1080, h: 1920 } };
 /** Elements a document may hold. */
 export const MAX_ELEMENTS = 300;
 
@@ -128,11 +136,28 @@ export const dividerSchema = z.object({
   color: hex,
 });
 
+export const iconSchema = z.object({
+  ...base,
+  type: z.literal("icon"),
+  icon: z.enum(ICON_KEYS),
+  color: hex,
+  /** Gold, silver or rose-gold foil instead of a flat colour. */
+  foil: foil.nullable().default(null),
+  /** Line thickness on the icon's 24-unit grid (it grows with the icon). */
+  stroke: z.number().min(0.4).max(3).default(1.4),
+});
+
 export const QR_ELEMENT_STYLES = ["rounded", "dots", "classic"] as const;
 
 export const qrSchema = z.object({
   ...base,
   type: z.literal("qr"),
+  /**
+   * What the code opens: "" = each guest's own invitation (their entry code), otherwise a web
+   * address that's the same on every card, such as the venue on Google Maps. Kept as typed; only a
+   * complete http(s) address is printed (see qrLink).
+   */
+  link: z.string().trim().max(500).default(""),
   style: z.enum(QR_ELEMENT_STYLES).default("rounded"),
   logo: z.boolean().default(true),
   fg: hex.default("#141210"),
@@ -145,7 +170,7 @@ export const qrSchema = z.object({
   captionFont: fontKey.default("jost"),
 });
 
-export const elementSchema = z.discriminatedUnion("type", [imageSchema, textSchema, shapeSchema, dividerSchema, qrSchema]);
+export const elementSchema = z.discriminatedUnion("type", [imageSchema, textSchema, shapeSchema, dividerSchema, iconSchema, qrSchema]);
 
 export const washSchema = z.object({
   c: hex,
@@ -203,6 +228,7 @@ export const canvasSchema = z.object({
   rev: z.string().max(40).optional(),
   /** The INVTRA design it started from (null = blank). */
   source: z.string().max(80).nullable().default(null),
+  size: z.enum(PAGE_SIZES).default("card"),
   bg: backgroundSchema.default({ color: "#FBF7F0" }),
   elements: elementList.default([]),
 });
@@ -212,12 +238,18 @@ export type ImageElement = z.infer<typeof imageSchema>;
 export type TextElement = z.infer<typeof textSchema>;
 export type ShapeElement = z.infer<typeof shapeSchema>;
 export type DividerElement = z.infer<typeof dividerSchema>;
+export type IconElement = z.infer<typeof iconSchema>;
 export type QrElement = z.infer<typeof qrSchema>;
 export type CanvasBackground = z.infer<typeof backgroundSchema>;
 export type CanvasDoc = z.infer<typeof canvasSchema>;
 export type CanvasWash = z.infer<typeof washSchema>;
 export type ElementType = CanvasElement["type"];
 export type Foil = (typeof FOILS)[number];
+
+/** The page a document is drawn on, in card pixels. */
+export function pageOf(doc: Pick<CanvasDoc, "size">): Page {
+  return PAGES[doc.size];
+}
 
 export const EMPTY_CANVAS: CanvasDoc = canvasSchema.parse({});
 

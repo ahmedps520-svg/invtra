@@ -29,6 +29,8 @@ export interface StudioProps {
     themeKey: string;
     /** The card prints the guest's QR code (Design → QR code). */
     qrOn: boolean;
+    /** The venue on the map, as the host entered it (offered for a location QR code). */
+    mapsUrl: string | null;
   };
   design: InvitationDesign;
   content: CardContent;

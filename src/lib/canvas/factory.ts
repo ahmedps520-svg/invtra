@@ -1,18 +1,21 @@
+import { contrastRatio } from "@/lib/qr";
 import type { InvitationDesign } from "@/lib/design/schema";
 import type { FontKey } from "@/lib/design/fonts";
 import type { Asset } from "./assets";
 import type { Point } from "./geometry";
+import type { IconKey } from "./icons";
 import { newId } from "./ids";
 import { placeAt } from "./ops";
 import { DIVIDER_SIZE } from "./render";
 import {
-  CANVAS_H,
-  CANVAS_W,
+  PAGES,
   makeElement,
   type CanvasElement,
   type DividerElement,
   type Foil,
+  type IconElement,
   type ImageElement,
+  type Page,
   type QrElement,
   type ShapeElement,
   type TextElement,
@@ -117,7 +120,7 @@ export function shapeElement(shape: ShapeElement["shape"], design: InvitationDes
 export type FrameKind = "rect" | "double" | "round" | "arch" | "oval";
 
 /** A frame around the card (an outline, in foil or a colour). */
-export function frameElements(kind: FrameKind, look: { foil: Foil | null; color: string }): ShapeElement[] {
+export function frameElements(kind: FrameKind, look: { foil: Foil | null; color: string }, page: Page = PAGES.card): ShapeElement[] {
   const make = (inset: number, width: number, shape: ShapeElement["shape"], extra: Partial<ShapeElement> = {}) =>
     makeElement<ShapeElement>({
       type: "shape",
@@ -125,8 +128,8 @@ export function frameElements(kind: FrameKind, look: { foil: Foil | null; color:
       shape,
       x: inset,
       y: inset,
-      w: CANVAS_W - inset * 2,
-      h: CANVAS_H - inset * 2,
+      w: page.w - inset * 2,
+      h: page.h - inset * 2,
       fill: null,
       stroke: look.foil ? null : look.color,
       strokeFoil: look.foil,
@@ -154,23 +157,75 @@ export function dividerElement(style: DividerElement["style"], color: string, at
   return makeElement<DividerElement>({ type: "divider", id: newId(), style, color, ...placeAt(width, h, at), w: width, h });
 }
 
+export function iconElement(icon: IconKey, color: string, at?: Point, size = 96): IconElement {
+  return makeElement<IconElement>({ type: "icon", id: newId(), icon, color, ...placeAt(size, size, at), w: size, h: size });
+}
+
+/**
+ * The date, place and time in a row, each under its icon with fine lines between (the first on the
+ * right in Arabic). Smart text, so they follow the event's details; grouped, so the row moves as one.
+ */
+export function detailsRow(design: InvitationDesign, lang: Lang, at?: Point): CanvasElement[] {
+  const p = design.palette;
+  const group = newId();
+  const c = at ?? { x: PAGES.card.w / 2, y: PAGES.card.h / 2 };
+  const col = 290;
+  const icon = 58;
+  const top = c.y - 90;
+  const items: { icon: IconKey; text: string }[] = [
+    { icon: "calendar", text: "{date}" },
+    { icon: "pin", text: "{venue}" },
+    { icon: "clock", text: "{time}" },
+  ];
+  const out: CanvasElement[] = [];
+  items.forEach((it, i) => {
+    const x = c.x + (i - 1) * col * (lang === "ar" ? -1 : 1);
+    out.push({ ...iconElement(it.icon, p.accent, { x, y: top + icon / 2 }, icon), group });
+    const t = textElement({ text: it.text, preset: "body", design, lang, at: { x, y: 0 } });
+    out.push({ ...t, size: 28, w: col - 36, x: x - (col - 36) / 2, y: top + icon + 16, leading: 1.35, group });
+  });
+  for (const x of [c.x - col / 2, c.x + col / 2]) {
+    const w = 150;
+    out.push(
+      makeElement<ShapeElement>({ type: "shape", id: newId(), shape: "line", x: x - w / 2, y: top + 75 - 12, w, h: 24, rot: 90, fill: p.accent, strokeWidth: 1.4, opacity: 0.55, group }),
+    );
+  }
+  return out;
+}
+
 /** The guest's QR code (each guest's own when the cards are sent; a sample here). */
 export function qrElement(design: InvitationDesign, at?: Point, width = 230): QrElement {
   const p = design.palette;
+  // On a dark design the wording is light: too light to read on the code's white card.
+  const onPlate = (c: string, least: number, ink: string) => (contrastRatio(c, "#FFFFFF") >= least ? c : ink);
+  const fg = onPlate(p.text, 4.5, "#2C2520");
   return makeElement<QrElement>({
     type: "qr",
     id: newId(),
-    ...placeAt(width, width * 1.14, at ?? { x: CANVAS_W / 2, y: CANVAS_H - 220 }),
+    ...placeAt(width, width * 1.14, at ?? { x: PAGES.card.w / 2, y: PAGES.card.h - 220 }),
     w: width,
     h: width * 1.14,
     style: design.card.qr.style,
     logo: design.card.qr.showLogo,
-    fg: p.text,
+    fg,
     plate: "#FFFFFF",
     plateBorder: p.accent,
     caption: design.card.qr.caption || "{scan}",
-    captionColor: p.muted,
+    captionColor: onPlate(p.muted, 3, fg),
   });
+}
+
+/** A QR code that opens the same address on every card: the venue on the map, to start with. */
+export function linkQrElement(design: InvitationDesign, lang: Lang, link: string, at?: Point, width = 210): QrElement {
+  return { ...qrElement(design, at, width), link: link || "https://", caption: lang === "ar" ? "موقع القاعة" : "Location" };
+}
+
+/** Crystals that hang (curtains, swags, chandeliers) start at the top edge; null for anything else. */
+export function hangingElement(asset: Asset, page: Page = PAGES.card): ImageElement | null {
+  const kind = /^g-(crystal-(?:curtain|fringe|swag|corner)|chandelier)/.exec(asset.id)?.[1];
+  if (!kind) return null;
+  const w = kind === "chandelier" ? (asset.width > 800 ? 620 : 420) : kind === "crystal-corner" ? 400 : page.w;
+  return { ...assetElement(asset), x: kind === "crystal-corner" ? 0 : (page.w - w) / 2, y: 0, w, h: (w * asset.height) / asset.width };
 }
 
 /** Elements dragged from a panel travel as JSON without a position; they get one where they're dropped. */

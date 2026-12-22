@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import type { Point } from "@/lib/canvas/geometry";
 import {
-  PAGE,
   alignElements,
   cloneElements,
   distributeElements,
@@ -17,7 +16,8 @@ import {
   type AlignEdge,
   type ReorderMode,
 } from "@/lib/canvas/ops";
-import type { CanvasElement } from "@/lib/canvas/schema";
+import { pageOf, PAGES, type CanvasElement, type PageSize } from "@/lib/canvas/schema";
+import { resizeDoc } from "@/lib/canvas/resize";
 import { useStudio } from "./studio-context";
 
 /** What was last copied in the Studio (also put on the system clipboard as JSON, to paste into another event). */
@@ -48,7 +48,7 @@ export function clipText(els: CanvasElement[]): string {
 /** The Studio's commands, shared by the keyboard, the context menu and the toolbars. */
 export function useActions() {
   const s = useStudio();
-  const { apply, patch, update, remove, select, latestRef, setEditingText } = s;
+  const { apply, patch, update, remove, select, latestRef, setEditingText, toast } = s;
   return useMemo(() => {
     const sel = () => latestRef.current.state.selection;
     const unlocked = () => {
@@ -127,9 +127,19 @@ export function useActions() {
       flip(axis: "x" | "y") {
         update(unlocked(), (el) => (el.type === "image" ? { ...el, [axis === "x" ? "flipX" : "flipY"]: !el[axis === "x" ? "flipX" : "flipY"] } : el));
       },
+      /** Move the design to another page size (one step to undo). */
+      setSize(size: PageSize) {
+        const st = latestRef.current.state;
+        if (st.doc.size === size) return;
+        const { ctx } = latestRef.current;
+        setEditingText(null);
+        apply((doc) => resizeDoc(doc, size, ctx));
+        const { w, h } = PAGES[size];
+        if (st.doc.elements.length) toast(`The card is now ${w} × ${h} and its pieces were moved to fit. Check the spacing, or press ⌘Z to go back.`, "info");
+      },
       align(edge: AlignEdge) {
         const ids = unlocked();
-        apply((doc) => alignElements(doc, ids, edge, ids.length === 1 || sel().length === 1 ? { x: 0, y: 0, w: PAGE.w, h: PAGE.h } : undefined));
+        apply((doc) => alignElements(doc, ids, edge, ids.length === 1 || sel().length === 1 ? { x: 0, y: 0, ...pageOf(doc) } : undefined));
       },
       alignToPage(edge: AlignEdge) {
         const ids = unlocked();
@@ -137,7 +147,7 @@ export function useActions() {
         const r = selectionBounds(st.doc, ids);
         if (!r) return;
         // The selection moves as one block.
-        const page = { x: 0, y: 0, w: PAGE.w, h: PAGE.h };
+        const page = { x: 0, y: 0, ...pageOf(st.doc) };
         let dx = 0;
         let dy = 0;
         if (edge === "left") dx = -r.x;
@@ -162,7 +172,7 @@ export function useActions() {
         if (els.length === 1 && els[0].type === "text" && !els[0].locked) setEditingText(els[0].id);
       },
     };
-  }, [apply, patch, update, remove, select, latestRef, setEditingText]);
+  }, [apply, patch, update, remove, select, latestRef, setEditingText, toast]);
 }
 
 export type StudioActions = ReturnType<typeof useActions>;

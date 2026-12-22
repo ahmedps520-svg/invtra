@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildCardSvg, buildCustomCardSvg, effectiveQrText, type CardContent, type CardImage, type CardLanguage } from "@/lib/card/build";
 import { buildCanvasSvg } from "@/lib/canvas/render";
-import { isCanvasCard } from "@/lib/canvas/doc";
+import { cardPage, isCanvasCard } from "@/lib/canvas/doc";
 import type { InvitationDesign } from "@/lib/design/schema";
 import { getTheme, type ThemeKey } from "@/lib/themes/registry";
 import { SAMPLE_GUEST, themeSampleContent } from "@/lib/card/sample";
@@ -89,13 +89,14 @@ export function CardPreview({
   }, [near, themeKey, design, language, content, guest, qrText, qrPlaceholder, backgroundImage, customImage, canvasImages, thumb]);
 
   if (svg === null) {
+    const page = customImage ? { w: customImage.width, h: customImage.height } : cardPage(design);
     return (
       <div
         ref={ref}
         role="img"
         aria-label={title}
         className={cn("overflow-hidden", className)}
-        style={{ aspectRatio: "1080 / 1350", background: (design ?? getTheme(themeKey).defaults).palette.background }}
+        style={{ aspectRatio: `${page.w} / ${page.h}`, background: (design ?? getTheme(themeKey).defaults).palette.background }}
       />
     );
   }

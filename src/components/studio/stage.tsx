@@ -26,7 +26,6 @@ import {
   type SnapTargets,
 } from "@/lib/canvas/geometry";
 import {
-  PAGE,
   boxOf,
   duplicateElements,
   elementBounds,
@@ -38,7 +37,7 @@ import {
   updateElements,
   withGroups,
 } from "@/lib/canvas/ops";
-import { CANVAS_H, CANVAS_W, type CanvasDoc, type CanvasElement, type TextElement } from "@/lib/canvas/schema";
+import { pageOf, type CanvasDoc, type CanvasElement, type TextElement } from "@/lib/canvas/schema";
 import { layoutText, textStyleFor, textValue, verticalMetrics } from "@/lib/canvas/render";
 import { cn } from "@/lib/utils";
 import { EditCard, PreviewCard } from "./card-layer";
@@ -72,6 +71,7 @@ function handlesFor(el: CanvasElement | null): Handle[] {
       return el.shape === "line" ? ["e", "w"] : ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
     case "divider":
       return ["nw", "ne", "se", "sw", "e", "w"];
+    case "icon":
     case "qr":
       return ["nw", "ne", "se", "sw"];
   }
@@ -141,8 +141,9 @@ function resizeOne(el0: CanvasElement, box0: Box, h: Handle, p: Point, mods: { s
       return { ...el0, x: nb.x, y: nb.y, w: nb.w, h: nb.h };
     }
     case "divider":
+    case "icon":
     case "qr": {
-      const nb = resizeBox(box0, h, p, { keepRatio: true, fromCenter: mods.alt, minW: el0.type === "qr" ? 90 : 40, minH: 6 });
+      const nb = resizeBox(box0, h, p, { keepRatio: true, fromCenter: mods.alt, minW: el0.type === "qr" ? 90 : el0.type === "icon" ? 16 : 40, minH: 6 });
       return { ...el0, x: nb.x, y: nb.y, w: nb.w, h: nb.h };
     }
   }
@@ -170,15 +171,20 @@ export function Stage() {
   useEffect(() => preloadMasks(doc), [doc]);
 
   // ─────────────── view: fit, zoom, pan ───────────────
+  const page = pageOf(doc);
+  // A new page size is shown whole, wherever the view was.
+  useEffect(() => {
+    autoFit.current = true;
+  }, [page]);
   const fit = useCallback(() => {
     const el = stageRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
     const pad = r.width < 640 ? 20 : 56;
-    const z = clampZ(Math.min((r.width - pad * 2) / CANVAS_W, (r.height - pad * 2) / CANVAS_H));
-    setView({ z, tx: (r.width - CANVAS_W * z) / 2, ty: (r.height - CANVAS_H * z) / 2 });
+    const z = clampZ(Math.min((r.width - pad * 2) / page.w, (r.height - pad * 2) / page.h));
+    setView({ z, tx: (r.width - page.w * z) / 2, ty: (r.height - page.h * z) / 2 });
     autoFit.current = true;
-  }, [setView, stageRef]);
+  }, [setView, stageRef, page]);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -340,7 +346,7 @@ export function Stage() {
       } else {
         const box0: Box = single ? boxOf(single) : { ...selectionBounds(st.doc, ids)!, rot: 0 };
         const others = st.doc.elements.filter((x) => !ids.includes(x.id) && !x.hidden).map(elementBounds);
-        gesture.current = { kind: "resize", id: e.pointerId, handle: handle as Handle, base: st.doc, ids, box0, el0: single, moved: false, targets: snapTargets(PAGE, others) };
+        gesture.current = { kind: "resize", id: e.pointerId, handle: handle as Handle, base: st.doc, ids, box0, el0: single, moved: false, targets: snapTargets(pageOf(st.doc), others) };
       }
       return;
     }
@@ -452,7 +458,7 @@ export function Stage() {
         }
         g.rect0 = selectionBounds(g.base, g.movable);
         const moving = new Set(g.movable);
-        g.targets = snapTargets(PAGE, g.base.elements.filter((x) => !moving.has(x.id) && !x.hidden).map(elementBounds));
+        g.targets = snapTargets(pageOf(g.base), g.base.elements.filter((x) => !moving.has(x.id) && !x.hidden).map(elementBounds));
         setHover(null);
       }
       if (e.shiftKey) {
@@ -601,7 +607,7 @@ export function Stage() {
         const dx = p.x - (r.x + r.w / 2);
         const dy = p.y - (r.y + r.h / 2);
         // Frames around the card stay where they belong.
-        const fixed = els.every((x) => x.type === "shape" && !x.fill && x.w > CANVAS_W * 0.7);
+        const fixed = els.every((x) => x.type === "shape" && !x.fill && x.w > page.w * 0.7);
         s.add(fixed ? els : els.map((x) => ({ ...x, x: x.x + dx, y: x.y + dy })));
       } catch {
         /* not ours */
@@ -683,7 +689,7 @@ export function Stage() {
     >
       <div
         className="absolute shadow-[0_18px_50px_-12px_rgba(40,30,20,0.35),0_2px_6px_rgba(40,30,20,0.12)]"
-        style={{ left: view.tx, top: view.ty, width: CANVAS_W * view.z, height: CANVAS_H * view.z, background: doc.bg.color }}
+        style={{ left: view.tx, top: view.ty, width: page.w * view.z, height: page.h * view.z, background: doc.bg.color }}
       >
         {previewCtx ? <PreviewCard doc={doc} ctx={previewCtx} /> : <EditCard doc={doc} ctx={ctx} ghostId={editing?.id ?? null} />}
       </div>
@@ -699,11 +705,11 @@ export function Stage() {
           {locked && selected.length ? selected.map((x) => <polygon key={x.id} points={poly(x)} fill="none" stroke="#a78bfa" strokeWidth={1.4} strokeDasharray="6 4" />) : null}
           {guides.x.map((x) => {
             const sx = x * view.z + view.tx;
-            return <line key={`gx${x}`} x1={sx} x2={sx} y1={view.ty - 30} y2={view.ty + CANVAS_H * view.z + 30} stroke="#e11d74" strokeWidth={1} />;
+            return <line key={`gx${x}`} x1={sx} x2={sx} y1={view.ty - 30} y2={view.ty + page.h * view.z + 30} stroke="#e11d74" strokeWidth={1} />;
           })}
           {guides.y.map((y) => {
             const sy = y * view.z + view.ty;
-            return <line key={`gy${y}`} y1={sy} y2={sy} x1={view.tx - 30} x2={view.tx + CANVAS_W * view.z + 30} stroke="#e11d74" strokeWidth={1} />;
+            return <line key={`gy${y}`} y1={sy} y2={sy} x1={view.tx - 30} x2={view.tx + page.w * view.z + 30} stroke="#e11d74" strokeWidth={1} />;
           })}
           {marquee ? (
             <rect
@@ -760,7 +766,7 @@ export function Stage() {
       <ZoomControls z={view.z} onZoom={(z) => zoomAt(z)} onFit={fit} />
       {mode !== "edit" ? (
         <div data-ui className="absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-ink/85 px-4 py-1.5 text-[12px] font-medium text-white shadow-lift">
-          {mode === "guest" ? "Preview: a guest's card (sample guest and QR)" : "Preview: the shared image (no guest name or QR)"}
+          {mode === "guest" ? "Preview: a guest's card (sample guest and QR)" : "Preview: the shared image (no guest name or entry code)"}
           <button type="button" className="ms-3 underline underline-offset-2" onClick={() => s.setMode("edit")}>
             Back to editing
           </button>

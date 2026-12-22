@@ -7,15 +7,18 @@ import { qrSvgGroup } from "@/lib/qr";
 import { getTheme, isThemeKey } from "@/lib/themes/registry";
 import { assetSilhouette, assetSrc, assetThumb, isPaintedAsset, PAPER_TEXTURE } from "./asset-urls";
 import { fillFields, hasGuestField, type FieldValues } from "./fields";
+import { ICON_GRID, ICONS } from "./icons";
 import {
-  CANVAS_H,
-  CANVAS_W,
+  PAGES,
+  pageOf,
   type CanvasBackground,
   type CanvasDoc,
   type CanvasElement,
   type DividerElement,
   type Foil,
+  type IconElement,
   type ImageElement,
+  type Page,
   type QrElement,
   type ShapeElement,
   type TextElement,
@@ -349,7 +352,38 @@ function dividerMarkup(el: DividerElement): string {
   return `<g transform="${t}"${op}>${body}</g>`;
 }
 
+// ─────────────────────────── icons ───────────────────────────
+function iconMarkup(el: IconElement): string {
+  const icon = ICONS.get(el.icon);
+  if (!icon) return "";
+  const id = `e${el.id}`;
+  // The gradient runs over the icon's own grid, since it paints inside the scaled group.
+  const defs = el.foil ? `<defs>${foilGradient(`${id}-f`, el.foil, 0, 0, ICON_GRID, ICON_GRID)}</defs>` : "";
+  const cx = el.x + el.w / 2;
+  const cy = el.y + el.h / 2;
+  const k = Math.min(el.w, el.h) / ICON_GRID;
+  const t = `translate(${n(cx)} ${n(cy)})${el.rot ? ` rotate(${n(el.rot)})` : ""} scale(${Math.round(k * 10000) / 10000}) translate(${-ICON_GRID / 2} ${-ICON_GRID / 2})`;
+  const op = el.opacity < 1 ? ` opacity="${n(el.opacity)}"` : "";
+  return `<g transform="${t}"${op}>${defs}<g fill="none" stroke="${el.foil ? `url(#${id}-f)` : el.color}" stroke-width="${n(el.stroke)}" stroke-linecap="round" stroke-linejoin="round">${icon.markup}</g></g>`;
+}
+
 // ─────────────────────────── QR ───────────────────────────
+/** The address a QR element opens on every card, when it has a complete one (null: the guest's own code). */
+export function qrLink(el: Pick<QrElement, "link">): string | null {
+  if (!el.link) return null;
+  try {
+    const u = new URL(el.link);
+    return /^https?:$/.test(u.protocol) && u.hostname.includes(".") ? el.link : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A code for each guest (their invitation and entry pass), rather than a link shared by every card. */
+export function isGuestQr(el: CanvasElement): boolean {
+  return el.type === "qr" && !el.link;
+}
+
 export function qrGeometry(el: Pick<QrElement, "w" | "plate" | "caption">) {
   const pad = el.plate ? el.w * 0.06 : 0;
   const q = el.w - pad * 2;
@@ -358,7 +392,8 @@ export function qrGeometry(el: Pick<QrElement, "w" | "plate" | "caption">) {
 }
 
 function qrMarkup(el: QrElement, ctx: CanvasRenderContext): string {
-  const text = ctx.qrText ?? (ctx.qrPlaceholder ? SAMPLE_QR : null);
+  // A half-typed address shows a sample while editing and is never printed.
+  const text = el.link ? (qrLink(el) ?? (ctx.editor ? SAMPLE_QR : null)) : (ctx.qrText ?? (ctx.qrPlaceholder ? SAMPLE_QR : null));
   if (!text) return "";
   const g = qrGeometry(el);
   const cx = el.x + el.w / 2;
@@ -494,14 +529,15 @@ export function artworkSrc(key: string, thumb = false): string | null {
   return art ? (thumb ? art.thumb : art.src) : null;
 }
 
-export function backgroundMarkup(bg: CanvasBackground, ctx: CanvasRenderContext): string {
+export function backgroundMarkup(bg: CanvasBackground, ctx: CanvasRenderContext, page: Page = PAGES.card): string {
+  const full = `width="${page.w}" height="${page.h}"`;
   let defs = "";
   let out = "";
   if (bg.color2 && bg.color2 !== bg.color) {
     defs += `<linearGradient id="bg-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bg.color}"/><stop offset="1" stop-color="${bg.color2}"/></linearGradient>`;
-    out += `<rect width="${CANVAS_W}" height="${CANVAS_H}" fill="url(#bg-g)"/>`;
+    out += `<rect ${full} fill="url(#bg-g)"/>`;
   } else {
-    out += `<rect width="${CANVAS_W}" height="${CANVAS_H}" fill="${bg.color}"/>`;
+    out += `<rect ${full} fill="${bg.color}"/>`;
   }
   bg.washes.forEach((w, i) => {
     defs +=
@@ -516,18 +552,19 @@ export function backgroundMarkup(bg: CanvasBackground, ctx: CanvasRenderContext)
     const href = art ?? photo?.href;
     if (href) {
       pictured = true;
-      out += `<image href="${attr(href)}" x="0" y="0" width="${CANVAS_W}" height="${CANVAS_H}" preserveAspectRatio="xMidYMid slice"${bg.image.opacity < 1 ? ` opacity="${n(bg.image.opacity)}"` : ""}/>`;
+      out += `<image href="${attr(href)}" x="0" y="0" ${full} preserveAspectRatio="xMidYMid slice"${bg.image.opacity < 1 ? ` opacity="${n(bg.image.opacity)}"` : ""}/>`;
     }
   }
   if (bg.texture > 0 && !pictured) {
-    out += `<image href="${attr(PAPER_TEXTURE)}" x="0" y="0" width="${CANVAS_W}" height="${CANVAS_H}" preserveAspectRatio="none" opacity="${n(bg.texture)}" style="mix-blend-mode:multiply"/>`;
+    // The grain covers a taller page at the same scale (stretched, its fibres would look drawn out).
+    out += `<image href="${attr(PAPER_TEXTURE)}" x="0" y="0" ${full} preserveAspectRatio="${page.h === PAGES.card.h ? "none" : "xMidYMid slice"}" opacity="${n(bg.texture)}" style="mix-blend-mode:multiply"/>`;
   }
   if (bg.vignette > 0) {
     const v = bg.vignette;
     defs +=
       `<radialGradient id="bg-v" cx="0.5" cy="0.5" r="0.71"><stop offset="0.39" stop-color="#000" stop-opacity="0"/>` +
       `<stop offset="0.71" stop-color="#000" stop-opacity="${n(0.28 * v)}"/><stop offset="1" stop-color="#000" stop-opacity="${n(0.79 * v)}"/></radialGradient>`;
-    out += `<rect width="${CANVAS_W}" height="${CANVAS_H}" fill="url(#bg-v)"/>`;
+    out += `<rect ${full} fill="url(#bg-v)"/>`;
   }
   return (defs ? `<defs>${defs}</defs>` : "") + out;
 }
@@ -545,19 +582,22 @@ export function elementMarkup(el: CanvasElement, doc: CanvasDoc, ctx: CanvasRend
       return shapeMarkup(el);
     case "divider":
       return dividerMarkup(el);
+    case "icon":
+      return iconMarkup(el);
     case "qr":
       return qrMarkup(el, ctx);
   }
 }
 
-/** The whole card as an SVG document (1080 × 1350). */
+/** The whole card as an SVG document (1080 wide; its height is the page's). */
 export function buildCanvasSvg(doc: CanvasDoc, ctx: CanvasRenderContext): string {
-  let body = backgroundMarkup(doc.bg, ctx);
+  const page = pageOf(doc);
+  let body = backgroundMarkup(doc.bg, ctx, page);
   for (const el of doc.elements) {
     const m = elementMarkup(el, doc, ctx);
     if (m) body += ctx.editor ? `<g data-id="${el.id}">${m}</g>` : m;
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CANVAS_W} ${CANVAS_H}" width="${CANVAS_W}" height="${CANVAS_H}">${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${page.w} ${page.h}" width="${page.w}" height="${page.h}">${body}</svg>`;
 }
 
 /** The box an element actually occupies (text and QR heights follow their content). */

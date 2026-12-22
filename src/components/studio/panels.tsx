@@ -28,9 +28,13 @@ import {
   PHOTO_FRAMES,
   PRESET_TEXT,
   assetElement,
+  detailsRow,
   dividerElement,
   dragPayload,
   frameElements,
+  hangingElement,
+  iconElement,
+  linkQrElement,
   photoElement,
   photoFrameElement,
   qrElement,
@@ -44,8 +48,10 @@ import {
 } from "@/lib/canvas/factory";
 import { fieldValue, type FieldKey } from "@/lib/canvas/fields";
 import { elementLabel, fitElement, moveToIndex, withPaper } from "@/lib/canvas/ops";
-import { shapeGeometry, type CanvasRenderContext } from "@/lib/canvas/render";
-import { DIVIDER_STYLES, SHAPES, type CanvasDoc, type CanvasElement, type ImageElement } from "@/lib/canvas/schema";
+import { isGuestQr, shapeGeometry, type CanvasRenderContext } from "@/lib/canvas/render";
+import { DIVIDER_STYLES, pageOf, SHAPES, type CanvasDoc, type CanvasElement, type ImageElement } from "@/lib/canvas/schema";
+import { searchIcons, type Icon } from "@/lib/canvas/icons";
+import { resizeDoc } from "@/lib/canvas/resize";
 import { designForTemplate, templateToCanvas, templateUrl, type TemplateJson } from "@/lib/canvas/templates";
 import { STUDIO_DIVIDERS } from "@/lib/card/ornaments";
 import { FONTS } from "@/lib/design/fonts";
@@ -53,6 +59,8 @@ import { getTheme } from "@/lib/themes/registry";
 import { CardPreview } from "@/components/invitation/card-preview";
 import { cn } from "@/lib/utils";
 import { ColorButton, Section, Slider } from "./controls";
+import { IconArt } from "./icon-art";
+import { SizePicker } from "./size-picker";
 import { useStudio } from "./studio-context";
 import type { PanelKey, StudioUpload } from "./types";
 
@@ -74,6 +82,7 @@ const CATEGORY_NAMES: Record<AssetCategory, string> = {
   animals: "Animals",
   toys: "Toys & nursery",
   objects: "Objects",
+  crystals: "Crystals & pearls",
   gold: "Gold ornaments",
   celebration: "Celebration",
   ramadan: "Ramadan & Eid",
@@ -163,7 +172,8 @@ function TemplatesPanel() {
     const theme = getTheme(key);
     const tpl = await loadTemplate(key);
     const doc = templateToCanvas(tpl, { key, theme, design: designForTemplate(theme, s.design), language: s.event.language, content: s.content });
-    s.dispatch({ type: "load", doc: fitAll(doc, s.ctx), history: true });
+    // Designs are drawn for the 4:5 card; on a tall one they open laid out for it.
+    s.dispatch({ type: "load", doc: resizeDoc(fitAll(doc, s.ctx), s.doc.size, s.ctx), history: true });
     setBusy(null);
     s.toast(`Started from “${s.themes.find((t) => t.key === key)?.name ?? key}”. Every piece can be moved, changed or removed.`, "success");
   };
@@ -171,8 +181,10 @@ function TemplatesPanel() {
   const blank = () => {
     if (s.doc.elements.length && !window.confirm("Start over with a blank card? Your changes can be undone with ⌘Z.")) return;
     const p = s.design.palette;
-    const els: CanvasElement[] = s.event.qrOn ? [qrElement(s.design)] : [];
-    s.dispatch({ type: "load", doc: fitAll({ enabled: true, source: null, bg: { color: p.background, color2: null, texture: 0.5, vignette: 0, washes: [], image: null }, elements: els }, s.ctx), history: true });
+    const size = s.doc.size;
+    const page = pageOf(s.doc);
+    const els: CanvasElement[] = s.event.qrOn ? [qrElement(s.design, { x: page.w / 2, y: page.h - 220 })] : [];
+    s.dispatch({ type: "load", doc: fitAll({ enabled: true, source: null, size, bg: { color: p.background, color2: null, texture: 0.5, vignette: 0, washes: [], image: null }, elements: els }, s.ctx), history: true });
   };
 
   return (
@@ -288,15 +300,42 @@ function FrameIcon({ kind }: { kind: FrameKind }) {
 
 const PHOTO_FRAME_NAMES: Record<PhotoFrame, string> = { rect: "Rectangle", circle: "Circle", rounded: "Rounded", arch: "Arch", heart: "Heart", star: "Star", diamond: "Diamond" };
 
+const DETAILS = [
+  { icon: "calendar", en: "Date", ar: "التاريخ" },
+  { icon: "pin", en: "Venue", ar: "المكان" },
+  { icon: "clock", en: "Time", ar: "الوقت" },
+] as const;
+
 function ElementsPanel() {
   const s = useStudio();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<AssetCategory | null>(null);
   const results = useMemo(() => (q.trim() || cat ? searchAssets(q, cat) : []), [q, cat]);
+  const icons = useMemo(() => (cat ? [] : searchIcons(q)), [q, cat]);
+  const [allIcons, setAllIcons] = useState(false);
   const at = () => s.visibleCenter();
-  const addAsset = (a: Asset) => s.add([assetElement(a, at())]);
-  const hasQr = s.doc.elements.some((e) => e.type === "qr");
+  const addAsset = (a: Asset) => s.add([hangingElement(a, pageOf(s.doc)) ?? assetElement(a, at())]);
+  const hasQr = s.doc.elements.some(isGuestQr);
   const p = s.design.palette;
+  const lang: Lang = s.event.language === "AR" ? "ar" : "en";
+  const addIcon = (i: Icon) => s.add([iconElement(i.key, p.accent, at())]);
+  const iconGrid = (list: Icon[]) => (
+    <div className="grid grid-cols-5 gap-1.5">
+      {list.map((i) => (
+        <button
+          key={i.key}
+          type="button"
+          title={i.name.en}
+          aria-label={`Add ${i.name.en}`}
+          onClick={() => addIcon(i)}
+          {...draggable(() => [iconElement(i.key, p.accent)])}
+          className="grid aspect-square place-items-center rounded-lg bg-[#f6f1e8] text-bronze-700 ring-1 ring-black/5 transition hover:bg-[#efe7da] hover:ring-violet-300"
+        >
+          <IconArt icon={i.key} className="size-6" />
+        </button>
+      ))}
+    </div>
+  );
 
   if (q.trim() || cat) {
     return (
@@ -308,11 +347,12 @@ function ElementsPanel() {
           </button>
           {cat ? <p className="mt-1 font-display text-[16px] text-ink">{CATEGORY_NAMES[cat]}</p> : null}
         </Section>
+        {icons.length ? <Section title="Icons">{iconGrid(icons)}</Section> : null}
         <div className="grid grid-cols-3 gap-2 p-4 pt-1">
           {results.map((a) => (
             <AssetTile key={a.id} asset={a} onAdd={addAsset} />
           ))}
-          {!results.length ? <p className="col-span-3 py-6 text-center text-[12.5px] text-ink-faint">Nothing found. Try “rose”, “gold”, “moon” or “وردة”.</p> : null}
+          {!results.length && !icons.length ? <p className="col-span-3 py-6 text-center text-[12.5px] text-ink-faint">Nothing found. Try “rose”, “crystal”, “calendar” or “وردة”.</p> : null}
         </div>
       </div>
     );
@@ -338,6 +378,45 @@ function ElementsPanel() {
           </button>
         </Section>
       ) : null}
+      <Section title="Date, place & time">
+        <button
+          type="button"
+          onClick={() => s.add(detailsRow(s.design, lang, at()))}
+          {...draggable(() => detailsRow(s.design, lang))}
+          className="grid w-full grid-cols-3 divide-x divide-[#cdb99a] rounded-lg bg-[#f6f1e8] py-3 text-bronze-700 ring-1 ring-black/5 transition hover:bg-[#efe7da] hover:ring-violet-300"
+          dir={lang === "ar" ? "rtl" : "ltr"}
+          title="Add the details in a row"
+        >
+          {DETAILS.map((d) => (
+            <span key={d.icon} className="flex flex-col items-center gap-1">
+              <IconArt icon={d.icon} className="size-6" />
+              <span className="text-[11px] text-ink-soft">{d[lang]}</span>
+            </span>
+          ))}
+        </button>
+        <button
+          type="button"
+          onClick={() => s.add([linkQrElement(s.design, lang, s.event.mapsUrl ?? "", at())])}
+          {...draggable(() => [linkQrElement(s.design, lang, s.event.mapsUrl ?? "")])}
+          className="mt-1.5 flex w-full items-center gap-3 rounded-lg bg-[#f6f1e8] px-3 py-2.5 text-start text-[12.5px] ring-1 ring-black/5 transition hover:bg-[#efe7da] hover:ring-violet-300"
+        >
+          <QrCode className="size-6 shrink-0 text-bronze-700" />
+          <span>
+            <span className="block text-ink">Location QR code</span>
+            <span className="text-[11.5px] text-ink-faint">{s.event.mapsUrl ? "Opens the event’s map link." : "Opens the venue on the map: paste its link."}</span>
+          </span>
+        </button>
+      </Section>
+      <Section
+        title="Icons"
+        action={
+          <button type="button" onClick={() => setAllIcons((v) => !v)} className="text-[12px] font-medium text-violet-700 hover:underline">
+            {allIcons ? "Show fewer" : `See all ${icons.length}`}
+          </button>
+        }
+      >
+        {iconGrid(allIcons ? icons : icons.slice(0, 15))}
+      </Section>
       <Section title="Shapes">
         <div className="grid grid-cols-5 gap-1.5">
           {SHAPES.map((sh) => (
@@ -363,8 +442,8 @@ function ElementsPanel() {
               type="button"
               title={`${f.label} frame`}
               aria-label={`Add a ${f.label.toLowerCase()} frame`}
-              onClick={() => s.add(frameElements(f.kind, { foil: "gold", color: p.accent }))}
-              {...draggable(() => frameElements(f.kind, { foil: "gold", color: p.accent }))}
+              onClick={() => s.add(frameElements(f.kind, { foil: "gold", color: p.accent }, pageOf(s.doc)))}
+              {...draggable(() => frameElements(f.kind, { foil: "gold", color: p.accent }, pageOf(s.doc)))}
               className="grid aspect-[4/5] place-items-center rounded-lg bg-[#f6f1e8] ring-1 ring-black/5 transition hover:ring-violet-300"
             >
               <FrameIcon kind={f.kind} />
@@ -438,7 +517,7 @@ function SearchBox({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   return (
     <label className="flex h-9 items-center gap-2 rounded-lg border border-line bg-white px-2.5 focus-within:border-bronze-400">
       <Search className="size-4 text-ink-faint" />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search flowers, gold, moons…" className="w-full bg-transparent text-[13px] outline-none" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search roses, crystals, icons…" className="w-full bg-transparent text-[13px] outline-none" />
       {q ? (
         <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="text-ink-faint hover:text-ink">
           <X className="size-3.5" />
@@ -744,7 +823,7 @@ function BackgroundPanel() {
   const setPaper = (color: string, color2: string | null, key?: string) => {
     const n = withPaper(s.doc, color, color2).recolored;
     s.apply((doc) => withPaper(doc, color, color2).doc, key);
-    if (n && !key) s.toast(`${n} lines of text changed colour to stay readable on this paper (⌘Z to undo).`, "info");
+    if (n && !key) s.toast(`${n} ${n === 1 ? "piece" : "pieces"} of text or icons changed colour to stay readable on this paper (⌘Z to undo).`, "info");
   };
   const artThemes = useMemo(() => {
     const own = s.themes.filter((t) => t.occasions.includes(s.event.type));
@@ -753,6 +832,9 @@ function BackgroundPanel() {
   }, [s.themes, s.event.type]);
   return (
     <div>
+      <Section title="Card size">
+        <SizePicker />
+      </Section>
       <Section title="Paper">
         <div className="grid grid-cols-4 gap-2">
           {PAPERS.map((p) => (
@@ -816,7 +898,7 @@ function BackgroundPanel() {
                 <input
                   type="range"
                   min={60}
-                  max={1300}
+                  max={pageOf(s.doc).h - 50}
                   step={10}
                   value={w.y}
                   aria-label="Height on the card"
@@ -886,6 +968,8 @@ function LayerIcon({ el }: { el: CanvasElement }) {
       return <QrCode className={cls} />;
     case "divider":
       return <Sparkles className={cls} />;
+    case "icon":
+      return <IconArt icon={el.icon} className="size-5 text-ink-soft" />;
     default:
       return <Shapes className={cls} />;
   }

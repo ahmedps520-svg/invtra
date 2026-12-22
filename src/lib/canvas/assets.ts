@@ -1,14 +1,16 @@
 import { ASSET_ROWS } from "./assets-data";
+import { CRYSTAL_ROWS } from "./crystals-data";
 import { isPaintedAsset } from "./asset-urls";
 
 export { STUDIO_ASSET_VERSION, assetSrc, assetThumb, assetSilhouette, PAPER_TEXTURE, isPaintedAsset } from "./asset-urls";
 
 /**
  * Studio's painted pieces and ornaments (public/studio, made by scripts/stationery/studio.py from the
- * same public-domain paintings and gold-foil generator as INVTRA's designs).
+ * same public-domain paintings and gold-foil generator as INVTRA's designs; the crystals and pearls by
+ * scripts/stationery/crystals.ts).
  */
 
-export const ASSET_CATEGORIES = ["flowers", "bouquets", "greenery", "fruit", "birds", "animals", "toys", "objects", "gold", "celebration", "ramadan", "sky"] as const;
+export const ASSET_CATEGORIES = ["flowers", "bouquets", "greenery", "fruit", "birds", "animals", "toys", "objects", "crystals", "gold", "celebration", "ramadan", "sky"] as const;
 export type AssetCategory = (typeof ASSET_CATEGORIES)[number];
 
 /** id, width, height, category, English name, Arabic name, in the library (1) or template-only (0). */
@@ -27,7 +29,7 @@ export interface Asset {
 }
 
 export const ASSETS: ReadonlyMap<string, Asset> = new Map(
-  ASSET_ROWS.map(([id, width, height, category, en, ar, lib]) => [
+  [...ASSET_ROWS, ...CRYSTAL_ROWS].map(([id, width, height, category, en, ar, lib]) => [
     id,
     { id, width, height, category: category as AssetCategory, name: { en, ar }, library: lib === 1, painted: isPaintedAsset(id) },
   ]),

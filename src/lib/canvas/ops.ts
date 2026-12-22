@@ -2,15 +2,14 @@ import { getAsset } from "./assets";
 import { FIELDS } from "./fields";
 import { bounds, center, rotatePoint, union, type Box, type Point, type Rect } from "./geometry";
 import { newId } from "./ids";
+import { ICONS } from "./icons";
 import { DIVIDER_SIZE, isDark, layoutText, luminance, qrGeometry, textValue, type CanvasRenderContext } from "./render";
-import { CANVAS_H, CANVAS_W, MAX_ELEMENTS, type CanvasDoc, type CanvasElement } from "./schema";
+import { MAX_ELEMENTS, PAGES, pageOf, type CanvasDoc, type CanvasElement } from "./schema";
 
 /**
  * Operations on Studio documents (pure: each returns a new document). The editor's undo history
  * keeps the documents themselves, so unchanged elements are shared between versions.
  */
-
-export const PAGE = { w: CANVAS_W, h: CANVAS_H };
 
 const close = (a: number, b: number) => Math.abs(a - b) < 0.05;
 const clampLen = (v: number) => Math.min(8000, Math.max(1, v));
@@ -212,7 +211,7 @@ export type AlignEdge = "left" | "hcenter" | "right" | "top" | "vcenter" | "bott
 export function alignElements(doc: CanvasDoc, ids: readonly string[], edge: AlignEdge, to?: Rect): CanvasDoc {
   const els = findElements(doc, ids);
   if (!els.length) return doc;
-  const target = to ?? (els.length === 1 ? { x: 0, y: 0, w: PAGE.w, h: PAGE.h } : union(els.map(elementBounds))!);
+  const target = to ?? (els.length === 1 ? { x: 0, y: 0, ...pageOf(doc) } : union(els.map(elementBounds))!);
   // Units that move together: each group, and each ungrouped element.
   const units = new Map<string, CanvasElement[]>();
   for (const e of els) {
@@ -354,14 +353,16 @@ export function elementLabel(el: CanvasElement, ctx?: CanvasRenderContext): stri
       return SHAPE_NAMES[el.shape] ?? "Shape";
     case "divider":
       return "Divider";
+    case "icon":
+      return ICONS.get(el.icon)?.name.en ?? "Icon";
     case "qr":
-      return "Guest's QR code";
+      return el.link ? "QR code (link)" : "Guest's QR code";
   }
 }
 
-/** Where a new element of size w × h goes: centred on a point (default: the page's centre), kept on the page. */
+/** Where a new element of size w × h goes: centred on a point (default: the middle of the 4:5 card). */
 export function placeAt(w: number, h: number, at?: Point): { x: number; y: number } {
-  const c = at ?? { x: PAGE.w / 2, y: PAGE.h / 2 };
+  const c = at ?? { x: PAGES.card.w / 2, y: PAGES.card.h / 2 };
   return { x: c.x - w / 2, y: c.y - h / 2 };
 }
 
@@ -378,7 +379,7 @@ export function withPaper(doc: CanvasDoc, color: string, color2: string | null):
   const elements = doc.bg.image
     ? doc.elements
     : doc.elements.map((e) => {
-        if (e.type !== "text" || e.foil || contrast(e.color, color) >= 2.2) return e;
+        if ((e.type !== "text" && e.type !== "icon") || e.foil || contrast(e.color, color) >= 2.2) return e;
         recolored++;
         return { ...e, color: dark ? "#F3EADB" : "#2C2520" };
       });

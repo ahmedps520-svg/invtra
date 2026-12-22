@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getSessionUser } from "@/server/auth/session";
+import { eventCardPage } from "@/server/events/preview";
 import { rateLimit } from "@/server/security/rate-limit";
 import { loadPublicInvitation } from "@/server/invitations/public";
 import { buildInvitationVM, pageLang } from "@/server/invitations/view-model";
@@ -20,11 +21,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const lang = pageLang(data.event, data.guest);
   const names = lang === "ar" ? data.event.hostNamesAr || data.event.hostNames : data.event.hostNames;
   const title = lang === "ar" ? `أنتم مدعوون — ${names}` : `You're invited — ${names}`;
+  const page = eventCardPage(data.event);
   return {
     ...base,
     title: { absolute: title },
     description: data.event.title,
-    openGraph: { title, description: data.event.title, images: [{ url: `/i/${token.toUpperCase()}/og`, width: 1080, height: 1350 }] },
+    openGraph: { title, description: data.event.title, images: [{ url: `/i/${token.toUpperCase()}/og`, width: 1080, height: Math.round((1080 * page.h) / page.w) }] },
   };
 }
 

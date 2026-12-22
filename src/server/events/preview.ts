@@ -5,7 +5,8 @@ import type { CardImage } from "@/lib/card/build";
 import type { CardPreviewProps, CardView } from "@/lib/card/view";
 import { isUnlocked, PREVIEW_WIDTH } from "@/server/render/preview";
 import { cardContent, eventDesign } from "./design";
-import { canvasUploadKeys, isCanvasCard } from "@/lib/canvas/doc";
+import { canvasUploadKeys, cardPage, isCanvasCard } from "@/lib/canvas/doc";
+import type { Page } from "@/lib/canvas/schema";
 
 export type { CardPreviewProps, CardView };
 
@@ -21,6 +22,12 @@ async function image(key: string | null | undefined, w?: number | null, h?: numb
   return { href, width: w, height: h };
 }
 
+/** The proportions of an event's invitation image: its uploaded artwork's, or its design's page. */
+export function eventCardPage(event: Event): Page {
+  if (event.imageMode === "CUSTOM" && event.customImageWidth && event.customImageHeight) return { w: event.customImageWidth, h: event.customImageHeight };
+  return cardPage(eventDesign(event));
+}
+
 /**
  * How pages may show the event's invitation. Until an order is approved only the protected preview
  * image is offered — the card's drawing and the original images stay on the server. Staff pages
@@ -28,8 +35,8 @@ async function image(key: string | null | undefined, w?: number | null, h?: numb
  */
 export async function cardView(event: Event, opts: { full?: boolean } = {}): Promise<CardView> {
   if (opts.full || isUnlocked(event)) return { locked: false, ...(await cardPreviewProps(event)) };
-  const custom = event.imageMode === "CUSTOM" && event.customImageWidth && event.customImageHeight;
-  const height = custom ? Math.round((PREVIEW_WIDTH * event.customImageHeight!) / event.customImageWidth!) : 675;
+  const page = eventCardPage(event);
+  const height = Math.round((PREVIEW_WIDTH * page.h) / page.w);
   return { locked: true, src: `/api/events/${event.id}/preview?v=${event.contentVersion}-${event.updatedAt.getTime()}`, width: PREVIEW_WIDTH, height };
 }
 
