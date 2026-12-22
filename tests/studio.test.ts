@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -34,7 +34,7 @@ import {
   withPaper,
 } from "@/lib/canvas/ops";
 import { initialState, studioReducer } from "@/lib/canvas/history";
-import { buildCanvasSvg, layoutText, type CanvasRenderContext } from "@/lib/canvas/render";
+import { buildCanvasSvg, layoutText, paperBehind, type CanvasRenderContext } from "@/lib/canvas/render";
 import { templateToCanvas, type TemplateJson } from "@/lib/canvas/templates";
 import { canvasUploadKeys, isCanvasCard, keepUploads } from "@/lib/canvas/doc";
 import { assetElement, qrElement, textElement } from "@/lib/canvas/factory";
@@ -352,5 +352,46 @@ describe("Studio server rendering", () => {
     const d = getTheme("peony").defaults;
     const els = [textElement({ text: "{guest}", preset: "title", design: d, lang: "ar" }), qrElement(d), assetElement(LIBRARY_ASSETS[5])];
     expect(canvasSchema.safeParse(doc(els)).success).toBe(true);
+  });
+});
+
+describe("painted pieces on dark paper", () => {
+  const painted = [...new Set([...LIBRARY_ASSETS.filter((a) => a.painted).map((a) => a.id)])];
+  const card = (bg: Partial<CanvasDoc["bg"]>, id = "olive-branch") => {
+    const el = assetElement(getAsset(id)!);
+    return { ...doc([{ ...el, x: 140, y: 100, w: 800, h: 1000, rot: 0 }]), bg: { ...EMPTY_CANVAS.bg, ...bg } } as CanvasDoc;
+  };
+
+  it("have a backing cut close to the painting, the same shape as the piece", async () => {
+    expect(painted.length).toBeGreaterThan(290);
+    const missing = painted.filter((id) => !existsSync(path.join(process.cwd(), "public", "studio", "d", `${id}.webp`)));
+    expect(missing).toEqual([]);
+    for (const id of ["olive-branch", "myrtle-white", "owl-horned"]) {
+      const [a, d] = await Promise.all(["a", "d"].map((dir) => sharp(path.join(process.cwd(), "public", "studio", dir, `${id}.webp`)).metadata()));
+      expect([d.width, d.height, d.hasAlpha]).toEqual([a.width, a.height, true]);
+    }
+  });
+
+  it("use it on dark paper and photos only; light paper prints as before", () => {
+    const light = buildCanvasSvg(card({ color: "#FBF6EE" }), ctx);
+    expect(light).toContain("/studio/s/olive-branch.webp");
+    expect(light).not.toContain("/studio/d/");
+    const photo = { art: "peony", upload: null, opacity: 1 };
+    for (const bg of [{ color: "#3B1621" }, { color: "#FBF6EE", image: photo }]) {
+      const svg = buildCanvasSvg(card(bg), ctx);
+      expect(svg).toContain("/studio/d/olive-branch.webp");
+      expect(svg).not.toContain("/studio/s/");
+    }
+    // The editor draws each piece from a stand-in for the paper, which has to give the same backing.
+    expect(paperBehind({ ...EMPTY_CANVAS.bg, color: "#3B1621" })).toBe(paperBehind({ ...EMPTY_CANVAS.bg, image: photo }));
+    expect(paperBehind({ ...EMPTY_CANVAS.bg, color: "#FFFFFF" })).toBe("#FFFFFF");
+  });
+
+  it("show the paper, not white, between their stems when printed", async () => {
+    const png = await renderSvgToPng(await inlineStudioAssets(buildCanvasSvg(card({ color: "#3B1621" }), { ...ctx, editor: false })));
+    const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    let white = 0;
+    for (let i = 0; i < data.length; i += info.channels) if (data[i] > 235 && data[i + 1] > 235 && data[i + 2] > 235) white++;
+    expect(white / (info.width * info.height)).toBeLessThan(0.004);
   });
 });

@@ -7,7 +7,7 @@ import sharp from "sharp";
  * Studio card is rasterised, each piece it uses is converted to PNG once and inlined as a data URI.
  */
 
-const STUDIO_HREF = /href="\/studio\/(a|s|t)\/([a-z0-9-]+)\.webp(?:\?v=\d+)?"/g;
+const STUDIO_HREF = /href="\/studio\/(a|d|s|t)\/([a-z0-9-]+)\.webp(?:\?v=\d+)?"/g;
 const PAPER_HREF = /href="\/studio\/paper\.jpg(?:\?v=\d+)?"/g;
 
 /** Converted pieces, least recently used dropped first once they pass ~24 MB of data URIs (the server has 512 MB). */

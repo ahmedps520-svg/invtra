@@ -14,8 +14,14 @@ export function assetThumb(id: string): string {
   return `/studio/t/${id}.webp?v=${STUDIO_ASSET_VERSION}`;
 }
 
+/** The paper a painted piece is printed on: a soft outline for light paper, where it takes the paper's colour. */
 export function assetSilhouette(id: string): string {
   return `/studio/s/${id}.webp?v=${STUDIO_ASSET_VERSION}`;
+}
+
+/** The same for dark paper and photos, where it shows as white: only the piece itself, open between its stems. */
+export function assetDarkBacking(id: string): string {
+  return `/studio/d/${id}.webp?v=${STUDIO_ASSET_VERSION}`;
 }
 
 export const PAPER_TEXTURE = `/studio/paper.jpg?v=${STUDIO_ASSET_VERSION}`;

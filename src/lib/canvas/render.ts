@@ -5,7 +5,7 @@ import { FONTS, nearestWeight } from "@/lib/design/fonts";
 import { FONT_METRICS } from "@/lib/fonts/metrics";
 import { qrSvgGroup } from "@/lib/qr";
 import { getTheme, isThemeKey } from "@/lib/themes/registry";
-import { assetSilhouette, assetSrc, assetThumb, isPaintedAsset, PAPER_TEXTURE } from "./asset-urls";
+import { assetDarkBacking, assetSilhouette, assetSrc, assetThumb, isPaintedAsset, PAPER_TEXTURE } from "./asset-urls";
 import { fillFields, hasGuestField, type FieldValues } from "./fields";
 import { ICON_GRID, ICONS } from "./icons";
 import {
@@ -424,10 +424,14 @@ function qrMarkup(el: QrElement, ctx: CanvasRenderContext): string {
 }
 
 // ─────────────────────────── images ───────────────────────────
-/** Colour behind printed pieces: the paper's own colour, or white on dark paper and photos. */
-export function backingColor(bg: CanvasBackground): string {
-  if (bg.image || isDark(bg.color)) return "#FFFFFF";
-  return bg.color;
+/** Dark paper or a photo: printed pieces sit on white there, cut close to the painting so no white shows between stems. */
+function darkBehind(bg: CanvasBackground): boolean {
+  return Boolean(bg.image) || isDark(bg.color);
+}
+
+/** A colour that stands for the card's background when drawing pieces: every dark paper and photo prints them the same way. */
+export function paperBehind(bg: CanvasBackground): string {
+  return darkBehind(bg) ? "#000000" : bg.color;
 }
 
 function maskShape(el: ImageElement): ShapeElement["shape"] | "circle" | "rounded" | null {
@@ -504,9 +508,11 @@ function imageMarkup(el: ImageElement, doc: CanvasDoc, ctx: CanvasRenderContext)
   let inner = "";
   const printed = el.print && asset?.painted;
   if (printed) {
-    const [r, g, b] = rgb(backingColor(doc.bg));
+    // The paper's own colour, or white on dark paper and photos.
+    const dark = darkBehind(doc.bg);
+    const [r, g, b] = rgb(dark ? "#FFFFFF" : doc.bg.color);
     defs += `<filter id="${id}-b" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 ${n(r)} 0 0 0 0 ${n(g)} 0 0 0 0 ${n(b)} 0 0 0 1 0"/></filter>`;
-    inner += `<image href="${attr(assetSilhouette(asset!.id))}"${box} filter="url(#${id}-b)"/>`;
+    inner += `<image href="${attr(dark ? assetDarkBacking(asset!.id) : assetSilhouette(asset!.id))}"${box} filter="url(#${id}-b)"/>`;
   }
   inner += `<image href="${attr(href)}"${box}${fx ? ` filter="url(#${id}-x)"` : ""}${printed ? ' style="mix-blend-mode:multiply"' : ""}/>`;
   const flip = el.flipX || el.flipY ? `<g transform="scale(${el.flipX ? -1 : 1} ${el.flipY ? -1 : 1})">${inner}</g>` : inner;

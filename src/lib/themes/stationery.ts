@@ -11,7 +11,7 @@ import type { ArtworkKey, StationeryKey, ThemeArt, ThemeDefinition } from "./typ
  */
 
 /** Bump when artwork files change, so browsers and caches fetch the new images. */
-const ART_VERSION = 1;
+const ART_VERSION = 2;
 
 export interface ArtworkSpec {
   premium: boolean;

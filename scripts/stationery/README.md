@@ -21,6 +21,9 @@ their links in `public/stationery/CREDITS.md`.
 | Premium | `premium.py` | Marks about a third of the collection Premium (stable per design). |
 | Check | `qa.py` | Flags designs whose text lands on artwork (compares card renders with and without text). |
 | Publish | `emit.py` | Writes both collections' keys, rows and English/Arabic names into the app and copies the artwork. |
+| Studio | `studio.py` | Writes Studio's pieces, their soft paper outlines and every design as layers (`public/studio`). |
+| Dark paper | `darkback.py` | Makes each painted piece's backing for dark paper and photos (`public/studio/d`): the piece itself, open between its stems. |
+| Dark paper | `darkfix.py` | Puts those backings into the finished pictures of the designs on dark paper, so no white shows between stems. |
 
 Typical run for the collection:
 
@@ -31,7 +34,14 @@ for r in artdata/recipes2/*.json; do k=$(basename "$r" .json); python3 compose.p
 python3 gen3.py 1             # second collection; artdata/existing-names.json lists the keys and EN/AR names of every other design, to stay unique
 for r in artdata/recipes3/*.json; do k=$(basename "$r" .json); python3 compose.py "$r" artdata/cut "artdata/out3/$k.jpg" --thumb "artdata/thumb3/$k.jpg"; done
 python3 emit.py /path/to/invtra
+python3 studio.py             # then, for the designs on dark paper:
+python3 darkback.py /path/to/invtra
+python3 darkfix.py /path/to/invtra /path/to/invtra/public/stationery
 ```
+
+`darkback.py` and `darkfix.py` need only the app's own files, not `artdata/`. Look at every new piece
+on dark paper: where the rule mistakes a white petal for a gap (or the other way round), add the spot
+to `KEEP` or `OPEN` at the top of `darkback.py`.
 
 Then render every design through the card engine, run `qa.py`, and run the test suite (every design
 must render in English, Arabic and bilingual with a scannable QR code). Bump `ART_VERSION` in

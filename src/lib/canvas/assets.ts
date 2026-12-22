@@ -2,7 +2,7 @@ import { ASSET_ROWS } from "./assets-data";
 import { CRYSTAL_ROWS } from "./crystals-data";
 import { isPaintedAsset } from "./asset-urls";
 
-export { STUDIO_ASSET_VERSION, assetSrc, assetThumb, assetSilhouette, PAPER_TEXTURE, isPaintedAsset } from "./asset-urls";
+export { STUDIO_ASSET_VERSION, assetSrc, assetThumb, assetSilhouette, assetDarkBacking, PAPER_TEXTURE, isPaintedAsset } from "./asset-urls";
 
 /**
  * Studio's painted pieces and ornaments (public/studio, made by scripts/stationery/studio.py from the

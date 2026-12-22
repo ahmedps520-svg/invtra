@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useMemo } from "react";
-import { backgroundMarkup, backingColor, buildCanvasSvg, elementMarkup, type CanvasRenderContext } from "@/lib/canvas/render";
+import { backgroundMarkup, buildCanvasSvg, elementMarkup, paperBehind, type CanvasRenderContext } from "@/lib/canvas/render";
 import { EMPTY_CANVAS, pageOf, type CanvasBackground, type CanvasDoc, type CanvasElement, type Page } from "@/lib/canvas/schema";
 
 /**
@@ -64,7 +64,7 @@ const Background = memo(function Background({ bg, page, ctx }: { bg: CanvasBackg
 });
 
 export function EditCard({ doc, ctx, ghostId }: { doc: CanvasDoc; ctx: CanvasRenderContext; ghostId: string | null }) {
-  const backing = backingColor(doc.bg);
+  const backing = paperBehind(doc.bg);
   const page = pageOf(doc);
   return (
     <svg
