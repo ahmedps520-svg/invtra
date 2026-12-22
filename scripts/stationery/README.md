@@ -45,4 +45,5 @@ to `KEEP` or `OPEN` at the top of `darkback.py`.
 
 Then render every design through the card engine, run `qa.py`, and run the test suite (every design
 must render in English, Arabic and bilingual with a scannable QR code). Bump `ART_VERSION` in
-`src/lib/themes/stationery.ts` when existing artwork changes, so browsers fetch the new files.
+`src/lib/themes/stationery.ts` and `SAMPLE_VERSION` in `src/lib/marketing/samples.ts` when existing
+artwork changes, so browsers fetch the new files.
