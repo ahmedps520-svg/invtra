@@ -1,12 +1,12 @@
-import { promises as fs } from "node:fs";
+import { createHash } from "node:crypto";
+import { createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
-import { hmac } from "@/server/security/tokens";
-import { assertSafeKey, type StorageDriver } from "./types";
+import { Readable } from "node:stream";
+import { assertSafeKey, isSafeKey, resolveRange, type ByteRange, type OpenFile, type StorageDriver, type StoredFile } from "./types";
 
-/**
- * Development/self-hosted driver: files on disk, served by /api/media with an
- * HMAC signature + expiry so URLs cannot be guessed or reused forever.
- */
+const missing = (e: unknown) => ["ENOENT", "ENOTDIR", "EISDIR"].includes((e as NodeJS.ErrnoException).code ?? "");
+
+/** Files in a folder: development, and the server's own disk. */
 export class LocalStorageDriver implements StorageDriver {
   private root: string;
   constructor(dir: string) {
@@ -30,9 +30,22 @@ export class LocalStorageDriver implements StorageDriver {
     try {
       return await fs.readFile(this.file(key));
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+      if (missing(e)) return null;
       throw e;
     }
+  }
+
+  async open(key: string, range?: ByteRange): Promise<OpenFile | "range" | null> {
+    const full = this.file(key);
+    const stat = await fs.stat(full).catch((e) => {
+      if (missing(e)) return null;
+      throw e;
+    });
+    if (!stat?.isFile()) return null;
+    if (!stat.size && !range) return { size: 0, start: 0, end: -1, body: null };
+    const part = resolveRange(stat.size, range);
+    if (!part) return "range";
+    return { size: stat.size, ...part, body: Readable.toWeb(createReadStream(full, part)) as ReadableStream<Uint8Array> };
   }
 
   async delete(key: string) {
@@ -44,14 +57,36 @@ export class LocalStorageDriver implements StorageDriver {
     await fs.rm(dir, { recursive: true, force: true });
   }
 
-  async signedUrl(key: string, expiresAt: number) {
-    assertSafeKey(key);
-    const exp = Math.floor(expiresAt / 1000);
-    const sig = signLocal(key, exp);
-    return `/api/media/${key}?exp=${exp}&sig=${sig}`;
+  /** MD5 of a file's contents, or null when it's gone. */
+  async md5(key: string): Promise<string | null> {
+    const hash = createHash("md5");
+    try {
+      for await (const chunk of createReadStream(this.file(key))) hash.update(chunk as Buffer);
+    } catch (e) {
+      if (missing(e)) return null;
+      throw e;
+    }
+    return hash.digest("hex");
   }
-}
 
-export function signLocal(key: string, exp: number) {
-  return hmac(`media:${key}:${exp}`);
+  async *list(): AsyncGenerator<StoredFile> {
+    const folders = [this.root];
+    for (let folder = folders.pop(); folder; folder = folders.pop()) {
+      const entries = await fs.readdir(folder, { withFileTypes: true }).catch((e) => {
+        if (missing(e)) return []; // removed while listing
+        throw e;
+      });
+      for (const entry of entries) {
+        const full = path.join(folder, entry.name);
+        const key = path.relative(this.root, full).split(path.sep).join("/");
+        // Not ours: names the app never makes (a disk's own "lost+found", for one).
+        if (!isSafeKey(key)) continue;
+        if (entry.isDirectory()) folders.push(full);
+        else if (entry.isFile()) {
+          const size = await fs.stat(full).then((s) => s.size, () => null);
+          if (size !== null) yield { key, size };
+        }
+      }
+    }
+  }
 }

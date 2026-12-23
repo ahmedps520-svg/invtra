@@ -5,32 +5,17 @@ import { LOCALE_HEADER, isLocalizedPath, localePath, splitLocale } from "@/lib/i
 
 const SESSION_COOKIE = "invtra_session";
 
-function storageOrigins(): string {
-  const endpoint = process.env.S3_ENDPOINT;
-  if (process.env.STORAGE_DRIVER !== "s3") return "";
-  if (endpoint) {
-    try {
-      const u = new URL(endpoint);
-      return ` ${u.protocol}//*.${u.host} ${u.origin}`;
-    } catch {
-      return "";
-    }
-  }
-  return " https://*.amazonaws.com";
-}
-
 function csp(nonce: string): string {
   const isDev = process.env.NODE_ENV === "development";
-  const media = storageOrigins();
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     // Inline style attributes are used for theme colours; styles cannot execute code.
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' blob: data:${media}`,
-    `media-src 'self' blob:${media}`,
+    "img-src 'self' blob: data:",
+    "media-src 'self' blob:",
     "font-src 'self' data:",
-    `connect-src 'self'${media}`,
+    "connect-src 'self'",
     "frame-src 'self' https://www.google.com https://maps.google.com https://checkout.stripe.com",
     "frame-ancestors 'self'",
     "worker-src 'self'",

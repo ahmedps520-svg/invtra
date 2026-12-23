@@ -9,6 +9,8 @@ export async function register() {
   const sharp = (await import("sharp")).default;
   sharp.cache({ memory: 16, files: 0, items: 50 });
   sharp.concurrency(1);
+  const { startStorageMove } = await import("@/server/storage");
+  startStorageMove();
   if (process.env.INLINE_WORKER !== "true") return;
   const { startWorker } = await import("@/server/queue/worker");
   startWorker({ concurrency: Number(process.env.WORKER_CONCURRENCY ?? 4), label: "inline" });

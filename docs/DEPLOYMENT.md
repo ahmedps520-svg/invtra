@@ -74,16 +74,23 @@ overlap the two), so a visitor could see Render's own "502 Bad Gateway".
   the worker and reloads once; the page then says it was a test instead of reloading.
 - **To remove the downtime completely,** move files off the disk to Cloudflare R2, then delete
   the disk — Render then keeps the old version serving until the new one is ready:
-  1. Cloudflare → **R2** → *Create bucket* `invtra` (keep it private) → *Manage R2 API Tokens*
-     → *Create API token* with *Object Read & Write* on that bucket. Note the Access Key ID,
-     Secret Access Key and the S3 endpoint `https://<account-id>.r2.cloudflarestorage.com`.
-  2. Render → invtra → **Environment**: add `S3_BUCKET=invtra`, `S3_ACCESS_KEY_ID`,
-     `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT`, `S3_REGION=auto` (leave `STORAGE_DRIVER=local`).
-  3. Render → invtra → **Shell**: `npx tsx scripts/migrate-storage-to-s3.ts` (copies existing
-     uploads and invitation images; safe to repeat).
-  4. Set `STORAGE_DRIVER=s3` and save. Check an invitation image and an uploaded photo load.
-  5. Remove the `disk:` block from `render.yaml` (and the disk in Render → Settings → Disks).
-     From then on every deploy is zero-downtime.
+  1. Cloudflare → **Storage & databases → R2 → Overview** → *Create bucket* `invtra`, location
+     Western Europe (near the Frankfurt server); keep it private. Then *Account Details → API
+     Tokens → Manage* → *Create Account API token*: **Object Read & Write**, that bucket only.
+  2. Render → invtra → **Environment**: add `S3_BUCKET=invtra`, `S3_ENDPOINT`
+     (`https://<account-id>.r2.cloudflarestorage.com`), `S3_ACCESS_KEY_ID` and
+     `S3_SECRET_ACCESS_KEY`. Leave `STORAGE_DRIVER=local`.
+  3. INVTRA now copies every file to the bucket by itself and keeps both the same; customers are
+     still served from the disk, so a mistake in the settings can't affect them. The log says
+     `[storage] Copy complete: all N files on the disk … are in the bucket` (each one compared by
+     its contents), or what's wrong — also in Admin → System errors.
+  4. Once it says so, set `STORAGE_DRIVER=s3`. Check that an invitation and an uploaded photo load.
+  5. Remove the `disk:` block from `render.yaml`, and the disk itself in Render. From then on every
+     deploy is zero-downtime: two versions overlap for a minute, so migrations must keep working
+     with the previous version's code (add columns first, remove them in a later deploy).
+
+  Files are always served from INVTRA's own address (`/api/media/…`, signed and expiring), so the
+  bucket needs no public access, CORS or domain.
 
 ## Payments (Apple Pay, Google Pay, mada)
 

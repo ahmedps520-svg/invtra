@@ -12,6 +12,12 @@ const bool = z
   .optional()
   .transform((v) => v === "true" || v === "1");
 
+/** A value pasted by hand: surrounding spaces don't count, and nothing but spaces means "not set". */
+const pasted = z
+  .string()
+  .optional()
+  .transform((v) => v?.trim() || undefined);
+
 const schema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -36,11 +42,11 @@ const schema = z
     // Object storage
     STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
     LOCAL_STORAGE_DIR: z.string().default("./storage"),
-    S3_BUCKET: z.string().optional(),
+    S3_BUCKET: pasted,
     S3_REGION: z.string().default("auto"),
-    S3_ENDPOINT: z.string().optional(),
-    S3_ACCESS_KEY_ID: z.string().optional(),
-    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    S3_ENDPOINT: pasted,
+    S3_ACCESS_KEY_ID: pasted,
+    S3_SECRET_ACCESS_KEY: pasted,
     S3_FORCE_PATH_STYLE: bool,
 
     // Email (password resets)
