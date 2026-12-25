@@ -72,3 +72,7 @@ databases:
     region: frankfurt
     databaseName: invtra
     user: invtra
+    # Closed to the internet: only Render services in the same region reach it, over the private
+    # network (DATABASE_URL above uses that address). To connect from your own computer, add your
+    # IP address in Render → invtra-db → Info → Networking, and remove it afterwards.
+    ipAllowList: []
